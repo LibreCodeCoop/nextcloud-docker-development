@@ -151,6 +151,25 @@ jobs:
           esac
           DB_TYPE=mariadb sh ./dev-worker "$worker" db-exec mariadb -uroot -proot -Nse 'SELECT @@GLOBAL.sql_mode' | grep -q 'ONLY_FULL_GROUP_BY'
           DB_TYPE=mariadb sh ./dev-worker "$worker" status | grep -q 'installed: true'
+      - name: Verify snapshot, restore and reset
+        env:
+          MARIADB_VERSION: ${{ matrix.mariadb }}
+        run: |
+          worker() { sh ./dev-worker "maria-${MARIADB_VERSION//./-}" "$@"; }
+          probe() { worker exec occ config:app:get core snapshot_probe || true; }
+          worker exec occ config:app:set core snapshot_probe --value=saved
+          worker exec sh -c 'echo saved > data/snapshot-probe'
+          worker snapshot probe
+          worker exec occ config:app:set core snapshot_probe --value=changed
+          worker exec sh -c 'echo changed > data/snapshot-probe'
+          worker restore probe
+          test "$(probe)" = saved
+          test "$(worker exec cat data/snapshot-probe)" = saved
+          worker reset
+          test -z "$(probe)"
+          worker exec test ! -e data/snapshot-probe
+          test "$(worker exec occ config:app:get viewer enabled)" = yes
+          worker doctor
       - name: Collect worker logs
         if: failure()
         env:
