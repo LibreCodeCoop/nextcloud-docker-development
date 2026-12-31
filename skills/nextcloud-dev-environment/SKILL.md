@@ -64,6 +64,8 @@ sh ./dev-worker issue-123 exec occ app:enable my_app
 - The HTTPS certificate is self-signed: use `curl --insecure`.
 - Emails sent by Nextcloud arrive in Mailpit, at the address shown by `urls`.
 - Use `exec --root` only for what needs root, such as system packages.
+- To see and use the pages, connect the MCP server `sh ./dev-worker browser`
+  after a worker is up. Read a page with `browser_snapshot`.
 - `db-exec` runs a command in the database container.
 
 ## 4. Find out what went wrong

@@ -132,6 +132,27 @@ sh ./dev-worker pr-123 doctor
 It fails when Nextcloud does not answer HTTP requests, so scripts can use it as a
 check.
 
+## A browser for agents
+
+`browser` is an [MCP server](https://github.com/microsoft/playwright-mcp) that lets
+an agent open pages, click, type and see the screen. Add it to the agent:
+
+```json
+{
+  "mcpServers": {
+    "nextcloud-browser": {
+      "command": "sh",
+      "args": ["/path/to/nextcloud-docker-development/dev-worker", "browser"]
+    }
+  }
+}
+```
+
+It opens the addresses that `urls` prints, of any worker, and accepts their
+self-signed certificates. Each session starts without cookies. Start a worker
+before the agent connects, because the browser uses the network of the proxy.
+Without `dev-worker`, the command is `docker compose run --rm -T browser`.
+
 ## Go back to a known state
 
 `reset` installs Nextcloud again without downloading the server, so it is much
