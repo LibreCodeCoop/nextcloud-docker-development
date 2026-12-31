@@ -71,6 +71,16 @@ sh ./dev-worker pr-123 exec sh -lc \
   'cd /var/www/html/apps-extra/app_a && composer install'
 ```
 
+`up` returns only when Nextcloud answers HTTP requests, so the next command can
+use it right away.
+
+`exec` and `shell` run as `www-data`, the user that owns the Nextcloud files.
+For tasks that need root, such as installing system packages, add `--root`:
+
+```bash
+sh ./dev-worker pr-123 exec --root apt-get update
+```
+
 This lets agents create whatever set of app worktrees a task requires without
 expanding the NCDD API for individual applications.
 
