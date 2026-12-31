@@ -83,8 +83,6 @@ only the workers you created: other people and agents may be using the others.
 
 - Run Git on the host. A Git worktree mounted as an app is not a repository
   inside the container.
-- The first start adds `hmr_enabler`, `viewer` and `files_pdfviewer` to your
-  workspace. They are not part of your change.
 - Before choosing versions, check which PHP and database versions that Nextcloud
   accepts. The environment does not check it for you.
 
