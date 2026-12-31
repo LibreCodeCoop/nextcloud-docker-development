@@ -1,0 +1,64 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+set -eu
+
+usage() {
+	cat <<'USAGE'
+Usage: xdebug [on|off|<mode>]
+
+  (no argument)  Show the current mode
+  on             Enable step debugging, same as "xdebug debug"
+  off            Disable Xdebug
+  <mode>         One or more Xdebug modes, such as develop,debug or coverage
+
+The choice is kept until you change it.
+USAGE
+}
+
+mode="${1:-}"
+case "$mode" in
+	'')
+		php -r 'echo getenv("XDEBUG_MODE") ?: ini_get("xdebug.mode"), PHP_EOL;'
+		exit 0
+		;;
+	-h|--help)
+		usage
+		exit 0
+		;;
+	on) mode=debug ;;
+esac
+
+for item in $(printf '%s' "$mode" | tr ',' ' '); do
+	case "$item" in
+		off|develop|debug|coverage|gcstats|profile|trace) ;;
+		*)
+			echo "Unknown Xdebug mode: $item" >&2
+			usage >&2
+			exit 2
+			;;
+	esac
+done
+
+# Xdebug gives this variable priority over any ini file.
+if [ -n "${XDEBUG_MODE:-}" ]; then
+	echo "XDEBUG_MODE=$XDEBUG_MODE is set for this container and overrides this command." >&2
+	echo "Remove it from your environment or .env file and recreate the container." >&2
+	exit 1
+fi
+
+if [ "$(id -u)" -ne 0 ]; then
+	echo "Changing the Xdebug mode requires root." >&2
+	exit 1
+fi
+
+printf 'xdebug.mode=%s\n' "$mode" > /var/www/php-config/xdebug-mode.ini
+
+# Reload PHP-FPM. Before it starts, the entrypoint is still process 1 and
+# PHP-FPM reads the new mode by itself.
+if [ "$(cat /proc/1/comm)" = php-fpm ]; then
+	kill -USR2 1
+fi
+
+echo "Xdebug mode: $mode"
