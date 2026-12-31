@@ -87,8 +87,8 @@ only the workers you created: other people and agents may be using the others.
 
 ## Limits to know
 
-- Run Git on the host. A Git worktree mounted as an app is not a repository
-  inside the container.
+- Git works inside the container, also for apps that are Git worktrees. Run `up`
+  again after adding a worktree, and create or remove worktrees on the host.
 - Before choosing versions, check which PHP and database versions that Nextcloud
   accepts. The environment does not check it for you.
 
