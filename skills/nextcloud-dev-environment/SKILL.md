@@ -38,7 +38,6 @@ sh ./dev-worker issue-123 urls
 
 - `VERSION_NEXTCLOUD` is a branch of nextcloud/server (default: `master`).
 - `DB_TYPE` is `sqlite`, `mysql`, `mariadb` or `pgsql` (default: `mysql`).
-- `NCDD_USERS="alice bob"` creates users whose password is the user name.
 - `NCDD_SETUP_DIR` is a directory with `.sh` files to run after the installation.
 
 `up` saves the choices and the other commands reuse them. The database and the

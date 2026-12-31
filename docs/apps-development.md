@@ -42,18 +42,10 @@ default branch when that branch does not exist. The last part of the URL must be
 the app ID. Apps that need a build step belong in `apps-extra`, where you control
 it. An app that is already in the server or in `apps-extra` is not installed.
 
-## Test users and setup scripts
+## Setup scripts
 
-The first start can also create users and run your own scripts, so every new
-environment begins the way you need:
-
-```bash
-NCDD_USERS="alice bob" docker compose up
-```
-
-The password of each user is the user name.
-
-Put scripts in `.docker/setup.d`, which Git ignores, or choose another directory
+The first start can also run your own scripts, so every new environment begins
+the way you need. Put them in `.docker/setup.d`, which Git ignores, or choose another directory
 with `NCDD_SETUP_DIR`. For example, `.docker/setup.d/10-my-app.sh`:
 
 ```bash
@@ -63,9 +55,9 @@ occ config:app:set my_app some_option --value=1
 ```
 
 Files ending in `.sh` run in alphabetical order, as `www-data`, from
-`/var/www/html`. They run once, after the installation, the extra apps and the
-users. A script that fails does not stop the environment: the reason is in
-`docker compose logs nextcloud`. `dev-worker` accepts the same variables.
+`/var/www/html`. They run once, after the installation and the extra apps. A script
+that fails does not stop the environment: the reason is in
+`docker compose logs nextcloud`. `dev-worker` accepts the same variable.
 
 ## Worker workspace
 

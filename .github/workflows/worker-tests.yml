@@ -200,7 +200,6 @@ jobs:
       - name: Start worker with a multi-app workspace
         env:
           NCDD_WORKSPACE: ${{ github.workspace }}/tests/worker/fixtures/workspace
-          NCDD_USERS: alice bob
           NCDD_SETUP_DIR: tests/worker/fixtures/setup
         run: DB_TYPE=sqlite sh ./dev-worker workspace up
       - name: Verify all workspace apps are available
@@ -210,14 +209,8 @@ jobs:
           test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec cat /var/www/html/apps-extra/sample_app/marker.txt)" = alpha
           test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec cat /var/www/html/apps-extra/other_app/marker.txt)" = other
           DB_TYPE=sqlite sh ./dev-worker workspace status | grep -q 'installed: true'
-      - name: Verify test users can log in and setup scripts ran in order
+      - name: Verify setup scripts ran in order
         run: |
-          for user in alice bob; do
-            curl --fail --silent --show-error --insecure --user "$user:$user" \
-              --header 'OCS-APIRequest: true' \
-              --resolve ncdev-workspace.localhost:443:127.0.0.1 \
-              "https://ncdev-workspace.localhost/ocs/v2.php/cloud/user?format=json" | grep -q "\"id\":\"$user\""
-          done
           test "$(sh ./dev-worker workspace exec occ config:system:get setup_order)" = 'www-data:/var/www:yes then second'
       - name: Verify the doctor reports a healthy and a broken worker
         run: |

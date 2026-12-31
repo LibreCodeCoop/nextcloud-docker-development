@@ -39,7 +39,6 @@ services:
       - MAIL_SMTPHOST=${MAIL_SMTPHOST:-mailpit}
       - VERSION_NEXTCLOUD=${VERSION_NEXTCLOUD:-master}
       - NCDD_APPS=${NCDD_APPS-hmr_enabler viewer files_pdfviewer}
-      - NCDD_USERS=${NCDD_USERS:-}
       - NEXTCLOUD_HOST=${NEXTCLOUD_HOST:-${COMPOSE_PROJECT_NAME}.localhost}
       - NEXTCLOUD_PROTOCOL=${NEXTCLOUD_PROTOCOL:-https}
       - AUTOINSTALL=${AUTOINSTALL:-1}

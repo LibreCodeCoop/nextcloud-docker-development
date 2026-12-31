@@ -135,7 +135,8 @@ check.
 ## Go back to a known state
 
 `reset` installs Nextcloud again without downloading the server, so it is much
-faster than a new worker. Extra apps, test users and setup scripts run again:
+faster than a new worker. It installs the extra apps and runs the setup scripts
+again:
 
 ```bash
 sh ./dev-worker pr-123 reset

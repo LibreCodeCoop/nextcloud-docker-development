@@ -144,12 +144,6 @@ EOF
         fi
     done
 
-    for user in ${NCDD_USERS}; do
-        echo "👤 Creating user ${user} ..."
-        OC_PASS="${user}" occ user:add --password-from-env "${user}" ||
-            echo "⚠️  Could not create user ${user}. See the message above."
-    done
-
     for script in /var/www/setup.d/*.sh; do
         [[ -f "${script}" ]] || continue
         echo "⌛️ Running $(basename "${script}") ..."
