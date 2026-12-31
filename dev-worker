@@ -98,7 +98,7 @@ elif [ "$db_type" = "mariadb" ]; then
 			;;
 	esac
 	mariadb_service="mariadb$mariadb_suffix"
-	if ! grep -q "^  $mariadb_service:" "$repo_root/.docker/database-services.yml"; then
+	if ! grep -q "^  $mariadb_service:" "$repo_root/.docker/docker-compose.database.yml"; then
 		echo "Unsupported MARIADB_VERSION: $mariadb_version" >&2
 		exit 2
 	fi
