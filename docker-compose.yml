@@ -11,6 +11,7 @@ services:
     image: ghcr.io/librecodecoop/nextcloud-dev-php${PHP_VERSION:-83}:latest
     volumes:
       - ./.docker/scripts/wait-for-db.php:/var/www/scripts/wait-for-db.php
+      - ${NCDD_SETUP_DIR:-./.docker/setup.d}:/var/www/setup.d:ro
       - ${WORKER_VOLUMES_DIR:-./volumes}/php:/var/www/php-config
       - ~/.composer:/var/www/.composer/
       - ~/.npm:/var/www/.npm/

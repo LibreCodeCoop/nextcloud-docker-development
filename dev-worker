@@ -36,6 +36,7 @@ Environment, saved by "up" and reused by the other commands of the worker:
   NEXTCLOUD_PROTOCOL=http|https Public protocol (default: https)
   NCDD_WORKSPACE=<path>     Optional directory mounted as /var/www/html/apps-extra
   NCDD_APPS="<app> ..."      Extra apps to install, by name or Git URL (empty for none)
+  NCDD_SETUP_DIR=<path>      Directory with scripts to run after the installation
 
 Environment of a single command:
   NCDD_SHELL=<command>       Interactive shell command (default: bash)
@@ -141,7 +142,7 @@ esac
 worker_root="$repo_root/.workers/$worker_id"
 worker_volumes_dir="$worker_root/volumes"
 worker_config="$worker_root/config.env"
-config_keys='COMPOSE_PROJECT_NAME DB_TYPE DB_HOST MARIADB_VERSION DB_SQL_MODE PHP_VERSION VERSION_NEXTCLOUD NEXTCLOUD_HOST NEXTCLOUD_PROTOCOL NCDD_WORKSPACE NCDD_APPS'
+config_keys='COMPOSE_PROJECT_NAME DB_TYPE DB_HOST MARIADB_VERSION DB_SQL_MODE PHP_VERSION VERSION_NEXTCLOUD NEXTCLOUD_HOST NEXTCLOUD_PROTOCOL NCDD_WORKSPACE NCDD_APPS NCDD_SETUP_DIR'
 
 # The database and the Nextcloud version belong to the data of the worker.
 refuse_change() {
@@ -204,6 +205,15 @@ if [ -n "$workspace" ]; then
 	}
 	workspace="$(CDPATH= cd -- "$workspace" && pwd -P)"
 	export NCDD_WORKSPACE="$workspace"
+fi
+
+if [ -n "${NCDD_SETUP_DIR:-}" ] && [ "$command" != destroy ]; then
+	[ -d "$NCDD_SETUP_DIR" ] || {
+		echo "NCDD_SETUP_DIR is not a directory: $NCDD_SETUP_DIR" >&2
+		exit 2
+	}
+	NCDD_SETUP_DIR="$(CDPATH= cd -- "$NCDD_SETUP_DIR" && pwd -P)"
+	export NCDD_SETUP_DIR
 fi
 
 case "$db_type" in
