@@ -26,6 +26,22 @@ composer install
 npm ci
 ```
 
+## Extra apps
+
+The first start also installs `hmr_enabler`, `viewer` and `files_pdfviewer`.
+They go to `apps-writable`, so `apps-extra` has only your apps. Set `NCDD_APPS`
+to choose others, by the name of a repository of Nextcloud or by Git URL:
+
+```bash
+NCDD_APPS="viewer notifications https://github.com/example/my_dependency" docker compose up
+NCDD_APPS= docker compose up   # none
+```
+
+Each app comes from the branch of the chosen Nextcloud version, or from its
+default branch when that branch does not exist. The last part of the URL must be
+the app ID. Apps that need a build step belong in `apps-extra`, where you control
+it. An app that is already in the server or in `apps-extra` is not installed.
+
 ## Worker workspace
 
 A workspace is simply a directory containing the applications needed by that

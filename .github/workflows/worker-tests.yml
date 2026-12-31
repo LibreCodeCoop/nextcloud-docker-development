@@ -185,6 +185,14 @@ jobs:
           test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec cat /var/www/html/apps-extra/sample_app/marker.txt)" = alpha
           test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec cat /var/www/html/apps-extra/other_app/marker.txt)" = other
           DB_TYPE=sqlite sh ./dev-worker workspace status | grep -q 'installed: true'
+      - name: Verify extra apps work and stay out of the workspace
+        env:
+          NCDD_WORKSPACE: ${{ github.workspace }}/tests/worker/fixtures/workspace
+        run: |
+          test "$(ls -x "$NCDD_WORKSPACE" | xargs)" = 'other_app sample_app'
+          for app in hmr_enabler viewer files_pdfviewer; do
+            test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec occ config:app:get "$app" enabled)" = yes
+          done
       - name: Verify worker state does not enter the workspace
         env:
           NCDD_WORKSPACE: ${{ github.workspace }}/tests/worker/fixtures/workspace
