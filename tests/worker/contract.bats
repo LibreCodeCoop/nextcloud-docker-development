@@ -112,12 +112,42 @@ setup() {
 	[[ "$output" == *"VIRTUAL_HOST: example.test"* ]]
 }
 
+# Replaces docker with a stub that prints its arguments, so the tests can check
+# what the worker asks for without starting containers.
+stub_docker() {
+	mkdir -p "$BATS_TEST_TMPDIR/bin"
+	printf '#!/bin/sh\nprintf "<%%s>" "$@"\n' > "$BATS_TEST_TMPDIR/bin/docker"
+	chmod +x "$BATS_TEST_TMPDIR/bin/docker"
+	PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
 
-
-@test "worker exposes a TTY-enabled interactive shell command" {
-	run grep -F 'compose exec nextcloud "${NCDD_SHELL:-bash}"' "$WORKER"
+@test "worker exec runs as www-data without a TTY and keeps arguments intact" {
+	stub_docker
+	run sh "$WORKER" alpha exec printf '%s' 'a  b' ''
 	[ "$status" -eq 0 ]
+	[[ "$output" == *"<exec><-T><-u><www-data><nextcloud><printf><%s><a  b><>" ]]
+}
 
-	run grep -F 'compose exec -T nextcloud "$@"' "$WORKER"
+@test "worker shell is interactive and runs as www-data" {
+	stub_docker
+	run sh "$WORKER" alpha shell
 	[ "$status" -eq 0 ]
+	[[ "$output" == *"<exec><-u><www-data><nextcloud><bash>" ]]
+}
+
+@test "worker exec and shell run as root only on request" {
+	stub_docker
+	run sh "$WORKER" alpha exec --root id --root
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"<exec><-T><-u><root><nextcloud><id><--root>" ]]
+
+	run sh "$WORKER" alpha shell --root
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"<exec><-u><root><nextcloud><bash>" ]]
+}
+
+@test "worker exec without a command fails" {
+	stub_docker
+	run sh "$WORKER" alpha exec --root
+	[ "$status" -eq 2 ]
 }
