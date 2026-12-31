@@ -23,18 +23,24 @@ of the app as its name:
 
 ## 2. Start a worker
 
-Pick an ID with lowercase letters, digits, `-` or `_`. Export the choices once,
-because **every** `dev-worker` command needs the same values:
+Run `sh ./dev-worker list --json` to see the workers that already exist. Pick a
+new ID with lowercase letters, digits, `-` or `_`, and give the choices to `up`:
 
 ```bash
-export NCDD_WORKSPACE=/work/issue-123
-export VERSION_NEXTCLOUD=stable35   # branch of nextcloud/server, default: master
-export PHP_VERSION=83
-export DB_TYPE=sqlite               # sqlite, mysql, mariadb or pgsql
-
+NCDD_WORKSPACE=/work/issue-123 \
+VERSION_NEXTCLOUD=stable35 \
+PHP_VERSION=83 \
+DB_TYPE=sqlite \
 sh ./dev-worker issue-123 up
+
 sh ./dev-worker issue-123 urls
 ```
+
+- `VERSION_NEXTCLOUD` is a branch of nextcloud/server (default: `master`).
+- `DB_TYPE` is `sqlite`, `mysql`, `mariadb` or `pgsql` (default: `mysql`).
+
+`up` saves the choices and the other commands reuse them. The database and the
+Nextcloud version of a worker cannot change: use a new ID for another version.
 
 `up` returns when Nextcloud answers, so no extra wait is needed. The first start
 downloads Nextcloud and can take a few minutes. If it stops at the time limit on

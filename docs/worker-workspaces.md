@@ -60,13 +60,34 @@ DB_TYPE=mariadb \
 sh ./dev-worker pr-123 up
 ```
 
+## Saved choices
+
+`up` saves the choices of the worker in `.workers/<worker-id>/config.env`. The
+other commands use the saved values, so they need no variables:
+
+```bash
+sh ./dev-worker pr-123 status
+sh ./dev-worker pr-123 shell
+```
+
+They also ignore variables that are set for another worker. To change a choice,
+run `up` again with the new value, for example `PHP_VERSION=82`. The database
+and the Nextcloud version cannot change, because the data of the worker depends
+on them: use another worker ID for that.
+
+List the workers of this checkout, with `--json` for scripts and agents:
+
+```bash
+sh ./dev-worker list
+sh ./dev-worker list --json
+```
+
 ## Application setup
 
 Dependency installation, builds and app enablement belong to the caller rather
 than the NCDD lifecycle:
 
 ```bash
-NCDD_WORKSPACE=/work/pr-123 \
 sh ./dev-worker pr-123 exec sh -lc \
   'cd /var/www/html/apps-extra/app_a && composer install'
 ```

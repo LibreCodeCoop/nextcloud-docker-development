@@ -99,8 +99,8 @@ lives inside the worker's isolated Nextcloud filesystem:
 
 ```bash
 DB_TYPE=sqlite sh ./dev-worker sqlite-a up
-DB_TYPE=sqlite sh ./dev-worker sqlite-a status
-DB_TYPE=sqlite sh ./dev-worker sqlite-a destroy
+sh ./dev-worker sqlite-a status
+sh ./dev-worker sqlite-a destroy
 ```
 
 MariaDB workers support the 10.6 and 10.11 series without editing Compose YAML:
