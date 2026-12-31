@@ -119,6 +119,19 @@ sh ./dev-worker pr-123 exec --root apt-get update
 This lets agents create whatever set of app worktrees a task requires without
 expanding the NCDD API for individual applications.
 
+## When something is wrong
+
+`doctor` shows in one place the services, the versions of Nextcloud and PHP, the
+apps of the workspace and the recent errors of `data/nextcloud.log`. Repeated
+errors appear once, with a counter:
+
+```bash
+sh ./dev-worker pr-123 doctor
+```
+
+It fails when Nextcloud does not answer HTTP requests, so scripts can use it as a
+check.
+
 ## Isolation and cleanup
 
 Each worker owns its Compose project name and mutable state under

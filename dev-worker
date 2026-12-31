@@ -18,6 +18,7 @@ Commands:
   config             Render the resolved Compose configuration
   compose <args...>  Run any Docker Compose command on the worker
   status             Run occ status in the worker
+  doctor             Show the services, versions, apps and recent errors of the worker
   urls               Print the worker's Nextcloud and Mailpit URLs
   db-exec <command...> Run a command in the selected database container
   destroy            Stop the worker and remove only its mutable state
@@ -396,6 +397,18 @@ case "$command" in
 		;;
 	status)
 		compose exec -T nextcloud occ status
+		;;
+	doctor)
+		echo '== Services =='
+		compose ps --all --format 'table {{.Service}}\t{{.Status}}'
+		answers=no
+		if nextcloud_answers; then answers=yes; fi
+		printf '\nNextcloud answers HTTP requests: %s\n' "$answers"
+		compose exec -T -u www-data nextcloud php < "$repo_root/.docker/scripts/doctor.php" || true
+		[ "$answers" = yes ] || {
+			printf '\nSee the logs of the containers: sh ./dev-worker %s logs nextcloud nginx\n' "$worker_id"
+			exit 1
+		}
 		;;
 	urls)
 		printf 'Nextcloud: %s://%s\n' "${NEXTCLOUD_PROTOCOL:-https}" "${NEXTCLOUD_HOST:-$COMPOSE_PROJECT_NAME.localhost}"

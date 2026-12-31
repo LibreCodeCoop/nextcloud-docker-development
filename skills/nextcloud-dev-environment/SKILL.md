@@ -69,12 +69,14 @@ sh ./dev-worker issue-123 exec occ app:enable my_app
 ## 4. Find out what went wrong
 
 ```bash
-sh ./dev-worker issue-123 status
+sh ./dev-worker issue-123 doctor
 sh ./dev-worker issue-123 logs nextcloud
 sh ./dev-worker issue-123 exec tail -n 20 data/nextcloud.log
 ```
 
-`logs` shows the containers. Errors of the apps are in `data/nextcloud.log`,
+Start with `doctor`: it shows the services, the versions, which apps are enabled
+and the recent errors. It fails when Nextcloud does not answer. `logs` shows the
+containers. Errors of the apps are in `data/nextcloud.log`,
 with one JSON object per line.
 
 ## 5. Clean up
