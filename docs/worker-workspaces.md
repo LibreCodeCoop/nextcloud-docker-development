@@ -132,6 +132,29 @@ sh ./dev-worker pr-123 doctor
 It fails when Nextcloud does not answer HTTP requests, so scripts can use it as a
 check.
 
+## Go back to a known state
+
+`reset` installs Nextcloud again without downloading the server, so it is much
+faster than a new worker. It installs the extra apps and runs the setup scripts
+again:
+
+```bash
+sh ./dev-worker pr-123 reset
+```
+
+`snapshot` saves the database, the files of the users, the configuration and the
+extra apps. `restore` goes back to that point:
+
+```bash
+sh ./dev-worker pr-123 snapshot before-migration
+sh ./dev-worker pr-123 restore before-migration
+sh ./dev-worker pr-123 snapshot   # list the snapshots
+```
+
+These commands stop the services for a moment. They never change your apps nor
+the server source. Snapshots are the files `.workers/<worker-id>/snapshots/*.tar`:
+delete the ones you do not need. `destroy` removes them too.
+
 ## Isolation and cleanup
 
 Each worker owns its Compose project name and mutable state under

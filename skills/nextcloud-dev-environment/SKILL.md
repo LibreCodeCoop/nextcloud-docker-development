@@ -79,7 +79,19 @@ and the recent errors. It fails when Nextcloud does not answer. `logs` shows the
 containers. Errors of the apps are in `data/nextcloud.log`,
 with one JSON object per line.
 
-## 5. Clean up
+## 5. Repeat a test from the same state
+
+```bash
+sh ./dev-worker issue-123 snapshot before-migration
+sh ./dev-worker issue-123 restore before-migration
+sh ./dev-worker issue-123 reset
+```
+
+`snapshot` saves the database, files and configuration, and `restore` goes back to
+them. `reset` installs Nextcloud again and erases the data. None of them changes
+your apps.
+
+## 6. Clean up
 
 ```bash
 sh ./dev-worker issue-123 destroy
