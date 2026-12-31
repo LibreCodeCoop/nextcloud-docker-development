@@ -13,6 +13,8 @@ Start the basic environment with MySQL:
 docker compose up
 ```
 
+When it is ready, the terminal shows the address and the login.
+
 For PostgreSQL, optional services, multiple environments, proxy settings,
 and other advanced configuration, see the
 [advanced setup guide](docs/advanced-setup.md).
