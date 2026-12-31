@@ -11,6 +11,7 @@ services:
     image: ghcr.io/librecodecoop/nextcloud-dev-php${PHP_VERSION:-83}:latest
     volumes:
       - ./.docker/scripts/wait-for-db.php:/var/www/scripts/wait-for-db.php
+      - ${NCDD_SETUP_DIR:-./.docker/setup.d}:/var/www/setup.d:ro
       - ${WORKER_VOLUMES_DIR:-./volumes}/php:/var/www/php-config
       - ~/.composer:/var/www/.composer/
       - ~/.npm:/var/www/.npm/
@@ -38,6 +39,7 @@ services:
       - MAIL_SMTPHOST=${MAIL_SMTPHOST:-mailpit}
       - VERSION_NEXTCLOUD=${VERSION_NEXTCLOUD:-master}
       - NCDD_APPS=${NCDD_APPS-hmr_enabler viewer files_pdfviewer}
+      - NCDD_USERS=${NCDD_USERS:-}
       - NEXTCLOUD_HOST=${NEXTCLOUD_HOST:-${COMPOSE_PROJECT_NAME}.localhost}
       - NEXTCLOUD_PROTOCOL=${NEXTCLOUD_PROTOCOL:-https}
       - AUTOINSTALL=${AUTOINSTALL:-1}
