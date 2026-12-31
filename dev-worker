@@ -21,6 +21,9 @@ Commands:
   doctor             Show the services, versions, apps and recent errors of the worker
   urls               Print the worker's Nextcloud and Mailpit URLs
   db-exec <command...> Run a command in the selected database container
+  reset              Install Nextcloud again, without downloading the server
+  snapshot [name]    Save the database, files and configuration, or list what was saved
+  restore <name>     Go back to a snapshot
   destroy            Stop the worker and remove only its mutable state
 
 exec and shell run as www-data, the user that owns the Nextcloud files.
@@ -340,6 +343,61 @@ wait_until_ready() {
 	done
 }
 
+start_services() {
+	if [ "$db_type" = "sqlite" ]; then
+		compose up -d nextcloud nginx proxy-coordinator mailpit redis
+	elif [ "$db_type" = "mariadb" ]; then
+		compose up -d database
+		wait_for_mariadb
+		if [ -n "${DB_SQL_MODE:-}" ]; then
+			case "${DB_SQL_MODE}" in
+				*[!A-Z0-9_,]*) echo "DB_SQL_MODE contains unsupported characters" >&2; exit 2 ;;
+			esac
+			compose exec -T database mariadb -uroot -p"${MYSQL_ROOT_PASSWORD:-root}" -e "SET GLOBAL sql_mode='${DB_SQL_MODE}'"
+		fi
+		compose up -d
+	else
+		compose up -d
+	fi
+	wait_until_ready
+}
+
+# Containers create files with their own users, so change them as root in one.
+in_worker_root() {
+	docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
+		run --rm --no-deps -T -u 0 --entrypoint sh -v "$worker_root:/worker" nextcloud -c "$@"
+}
+
+# The server source, the workspace and the certificates are not part of the data.
+data_directories='mysql/data mariadb/data postgres/data nextcloud/data nextcloud/apps-writable'
+remove_data="
+	cd /worker/volumes
+	for directory in $data_directories; do
+		[ ! -d \"\$directory\" ] || find \"\$directory\" -mindepth 1 -delete
+	done
+	find nextcloud/config -name '*config.php' -delete
+"
+
+stop_services() {
+	[ -f "$worker_config" ] || {
+		echo "Worker $worker_id was not started yet. Run \"up\" first." >&2
+		exit 2
+	}
+	compose stop
+	# Redis would keep the cache of the data that is about to change.
+	compose rm --force --stop --volumes redis
+}
+
+snapshot_file() {
+	case "$1" in
+		*[!a-z0-9_-]*|'')
+			echo "Invalid snapshot name: $1" >&2
+			exit 2
+			;;
+	esac
+	printf '%s/snapshots/%s.tar' "$worker_root" "$1"
+}
+
 container_user=www-data
 case "$command" in
 	exec|shell)
@@ -355,22 +413,7 @@ case "$command" in
 		mkdir -p "$worker_volumes_dir"
 		save_config
 		save_worktrees
-		if [ "$db_type" = "sqlite" ]; then
-			compose up -d nextcloud nginx proxy-coordinator mailpit redis
-		elif [ "$db_type" = "mariadb" ]; then
-			compose up -d database
-			wait_for_mariadb
-			if [ -n "${DB_SQL_MODE:-}" ]; then
-				case "${DB_SQL_MODE}" in
-					*[!A-Z0-9_,]*) echo "DB_SQL_MODE contains unsupported characters" >&2; exit 2 ;;
-				esac
-				compose exec -T database mariadb -uroot -p"${MYSQL_ROOT_PASSWORD:-root}" -e "SET GLOBAL sql_mode='${DB_SQL_MODE}'"
-			fi
-			compose up -d
-		else
-			compose up -d
-		fi
-		wait_until_ready
+		start_services
 		;;
 	exec)
 		[ "$#" -gt 0 ] || {
@@ -426,6 +469,54 @@ case "$command" in
 		}
 		compose exec -T database "$@"
 		;;
+	reset)
+		stop_services
+		in_worker_root "set -e; $remove_data"
+		start_services
+		;;
+	snapshot)
+		if [ "$#" -eq 0 ]; then
+			for file in "$worker_root"/snapshots/*.tar; do
+				[ ! -f "$file" ] || basename "$file" .tar
+			done
+			exit 0
+		fi
+		file="$(snapshot_file "$1")"
+		[ ! -e "$file" ] || {
+			echo "Snapshot already exists: $file" >&2
+			exit 2
+		}
+		stop_services
+		mkdir -p "$worker_root/snapshots"
+		status=0
+		# shellcheck disable=SC2016
+		in_worker_root '
+			set -e
+			cd /worker/volumes
+			for directory in nextcloud/config $1; do
+				[ ! -d "$directory" ] || set -- "$@" "$directory"
+			done
+			shift
+			tar -cf "/worker/snapshots/$0.tar.partial" "$@"
+			mv "/worker/snapshots/$0.tar.partial" "/worker/snapshots/$0.tar"
+		' "$1" "$data_directories" || status=$?
+		start_services
+		exit "$status"
+		;;
+	restore)
+		[ "$#" -eq 1 ] || {
+			echo "restore requires the name of a snapshot" >&2
+			exit 2
+		}
+		file="$(snapshot_file "$1")"
+		[ -f "$file" ] || {
+			echo "Snapshot not found: $1" >&2
+			exit 2
+		}
+		stop_services
+		in_worker_root "set -e; $remove_data tar -xpf \"/worker/snapshots/\$0.tar\"" "$1"
+		start_services
+		;;
 	destroy)
 		compose down --remove-orphans
 		# Mutable bind mounts contain files created by container UIDs. Clean the
@@ -433,9 +524,7 @@ case "$command" in
 		# relying on host ownership. The optional workspace is outside worker_root
 		# and is never removed.
 		if [ -d "$worker_root" ]; then
-			docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
-				run --rm --no-deps -u 0 --entrypoint sh -v "$worker_root:/worker" nextcloud \
-				-c 'find /worker -mindepth 1 -exec rm -rf -- {} +' >/dev/null 2>&1 || true
+			in_worker_root 'find /worker -mindepth 1 -exec rm -rf -- {} +' >/dev/null 2>&1 || true
 		fi
 		case "$worker_root" in
 			"$repo_root"/.workers/"$worker_id"|"$repo_root"/.workers/"$worker_id"/) ;;
