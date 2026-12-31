@@ -8,6 +8,10 @@ usage() {
 	cat <<'EOF'
 Usage: sh ./dev-worker <worker-id> <command> [arguments...]
        sh ./dev-worker list [--json]
+       sh ./dev-worker browser
+
+list shows the workers of this checkout. browser is an MCP server that lets an
+agent open the addresses of all workers in a browser.
 
 Commands:
   up                 Start the isolated worker and wait until Nextcloud answers HTTP requests
@@ -117,6 +121,15 @@ if [ "${1:-}" = list ]; then
 		1:) list_workers text; exit ;;
 		2:--json) list_workers json; exit ;;
 	esac
+fi
+
+if [ "$*" = browser ]; then
+	docker container inspect librecode-dev-proxy >/dev/null 2>&1 || {
+		echo "The browser needs a running environment. Start a worker first." >&2
+		exit 1
+	}
+	exec docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
+		run --rm -T browser
 fi
 
 [ "$#" -ge 2 ] || {

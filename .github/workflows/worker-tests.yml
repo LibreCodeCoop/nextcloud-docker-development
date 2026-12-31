@@ -221,6 +221,11 @@ jobs:
       - name: Verify setup scripts ran in order
         run: |
           test "$(sh ./dev-worker workspace exec occ config:system:get setup_order)" = 'www-data:/var/www:yes then second'
+      - name: Verify an agent can open Nextcloud in the browser
+        run: |
+          bash tests/worker/browser-probe.sh https://ncdev-workspace.localhost/login | tee /tmp/browser
+          grep -q 'Page URL: https://ncdev-workspace.localhost/login' /tmp/browser
+          grep -q 'textbox "Password"' /tmp/browser
       - name: Verify the doctor reports a healthy and a broken worker
         run: |
           sh ./dev-worker workspace doctor | tee /tmp/doctor
