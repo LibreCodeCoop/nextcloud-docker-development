@@ -22,7 +22,7 @@ USAGE
 
 repo_root="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
 worker=''
-mode=test
+mode='test'
 
 while [ "$#" -gt 0 ]; do
 	case "$1" in
