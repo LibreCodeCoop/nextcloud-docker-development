@@ -1,7 +1,7 @@
 services:
   database:
     extends:
-      file: .docker/database-services.yml
+      file: .docker/docker-compose.database.yml
       service: ${DB_SERVICE_TYPE:-${DB_TYPE:-${DB_HOST:-mysql}}}
     networks:
       default:
