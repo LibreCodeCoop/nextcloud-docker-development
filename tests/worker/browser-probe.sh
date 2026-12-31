@@ -16,8 +16,9 @@ request() {
 		'{jsonrpc: "2.0", id: $method, method: $method, params: $params}' >&"${server[1]}"
 	while IFS= read -r -t 60 answer <&"${server[0]}"; do
 		if jq -e --arg id "$1" '.id == $id' <<< "$answer" > /dev/null; then
-			jq -r '.result.content[]?.text' <<< "$answer"
-			return 0
+			jq -r '.error.message // empty, .result.content[]?.text' <<< "$answer"
+			jq -e '.result and (.result.isError | not)' <<< "$answer" > /dev/null
+			return
 		fi
 	done
 	echo "The MCP server did not answer: $1" >&2

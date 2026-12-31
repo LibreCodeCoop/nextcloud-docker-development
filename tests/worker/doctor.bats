@@ -31,6 +31,14 @@ log() {
 	[[ "$output" == *"other_app "*"2.0.0"*"disabled"*'"wrong_name" to "other_app"'* ]]
 }
 
+@test "doctor does not guess the state of the apps when occ fails" {
+	echo '<?php echo "broken"; exit(1);' > occ
+	run php "$DOCTOR"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"my_app "*"unknown"* ]]
+	[[ "$output" != *"disabled"* ]]
+}
+
 @test "doctor groups repeated errors and ignores the rest of the log" {
 	log 0 09:00 'debug detail'
 	log 3 10:00 'cannot save'

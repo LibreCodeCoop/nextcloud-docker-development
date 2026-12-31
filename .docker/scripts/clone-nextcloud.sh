@@ -39,7 +39,8 @@ else
     commit="$(git rev-parse "FETCH_HEAD^{commit}")"
 fi
 
-if git ls-remote --exit-code --heads origin "refs/heads/$version" > /dev/null; then
+branch="$(git ls-remote --heads origin "refs/heads/$version")"
+if [[ -n "$branch" ]]; then
     git update-ref "refs/remotes/origin/$version" "$commit"
     git checkout "$version"
 else

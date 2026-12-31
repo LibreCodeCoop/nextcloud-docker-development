@@ -10,9 +10,10 @@ function section(string $title): void {
 	echo "\n== $title ==\n";
 }
 
-function occ(string $arguments): array {
+// Returns null when the command fails.
+function occ(string $arguments): ?array {
 	exec("php occ $arguments --output=json 2>/dev/null", $output);
-	return json_decode(implode('', $output), true) ?: [];
+	return json_decode(implode('', $output), true);
 }
 
 function git(string $arguments): string {
@@ -21,7 +22,7 @@ function git(string $arguments): string {
 
 section('Versions');
 $status = occ('status');
-printf("%-10s %s (%s, commit %s)\n", 'Nextcloud', $status['versionstring'] ?? 'not installed',
+printf("%-10s %s (%s, commit %s)\n", 'Nextcloud', $status['versionstring'] ?? 'unknown version',
 	getenv('VERSION_NEXTCLOUD'), git('rev-parse --short HEAD') ?: 'unknown');
 printf("%-10s %s\n", 'PHP', PHP_VERSION);
 printf("%-10s %s\n", 'Database', getenv('DB_TYPE'));
@@ -31,8 +32,12 @@ foreach (['maintenance' => 'Maintenance mode is on.', 'needsDbUpgrade' => 'Nextc
 	}
 }
 
+if ($status === null) {
+	echo "⚠️  \"occ status\" failed. Run it to see the reason.\n";
+}
+
 section('Apps in apps-extra');
-$enabled = occ('app:list --enabled')['enabled'] ?? [];
+$enabled = occ('app:list --enabled')['enabled'] ?? null;
 $infoFiles = glob('apps-extra/*/appinfo/info.xml');
 foreach ($infoFiles as $infoFile) {
 	$directory = basename(dirname($infoFile, 2));
@@ -42,7 +47,8 @@ foreach ($infoFiles as $infoFile) {
 		continue;
 	}
 	$id = (string)$info->id;
-	printf("%-24s %-14s %s%s\n", $id, $info->version, isset($enabled[$id]) ? 'enabled' : 'disabled',
+	$state = $enabled === null ? 'unknown' : (isset($enabled[$id]) ? 'enabled' : 'disabled');
+	printf("%-24s %-14s %s%s\n", $id, $info->version, $state,
 		$id === $directory ? '' : " (rename the directory \"$directory\" to \"$id\")");
 }
 if ($infoFiles === []) {

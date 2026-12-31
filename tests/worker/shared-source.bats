@@ -72,6 +72,17 @@ own_objects() {
 	[ "$(git -C 3rdparty show HEAD:library.php)" = library ]
 }
 
+@test "a failed branch lookup is not taken for a tag" {
+	mkdir "$BATS_TEST_TMPDIR/bin"
+	REAL_GIT="$(command -v git)"
+	export REAL_GIT
+	printf '#!/bin/sh\n[ "$1" != ls-remote ] || exit 128\nexec "$REAL_GIT" "$@"\n' > "$BATS_TEST_TMPDIR/bin/git"
+	chmod +x "$BATS_TEST_TMPDIR/bin/git"
+	PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+	run clone a stable35
+	[ "$status" -ne 0 ]
+}
+
 @test "a tag can be used" {
 	clone a v35.0.0
 	[ "$(cat version.php)" = first ]

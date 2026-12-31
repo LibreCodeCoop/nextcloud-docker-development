@@ -527,6 +527,12 @@ case "$command" in
 			echo "Snapshot not found: $1" >&2
 			exit 2
 		}
+		# Nothing is stopped or removed when the file is damaged.
+		# shellcheck disable=SC2016
+		in_worker_root 'tar -tf "/worker/snapshots/$0.tar" > /dev/null' "$1" || {
+			echo "Snapshot cannot be read: $file" >&2
+			exit 1
+		}
 		stop_services
 		in_worker_root "set -e; $remove_data tar -xpf \"/worker/snapshots/\$0.tar\"" "$1"
 		start_services

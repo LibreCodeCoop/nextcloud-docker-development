@@ -77,6 +77,16 @@ worker() {
 	[ "$(cat "$VOLUMES/nextcloud/data/file.txt")" = original ]
 }
 
+@test "a damaged snapshot does not change the current data" {
+	worker snapshot damaged
+	echo 'not a tar file' > "$NCDD/.workers/alpha/snapshots/damaged.tar"
+	run worker restore damaged
+	[ "$status" -eq 1 ]
+	[ "$(cat "$VOLUMES/mysql/data/.hidden/table")" = original ]
+	[ "$(cat "$VOLUMES/nextcloud/config/config.php")" = original ]
+	[ "$(cat "$VOLUMES/nextcloud/data/file.txt")" = original ]
+}
+
 @test "reset needs a worker that was started" {
 	run sh "$NCDD/dev-worker" unknown reset
 	[ "$status" -eq 2 ]
