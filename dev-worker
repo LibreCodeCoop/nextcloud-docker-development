@@ -14,6 +14,7 @@ Commands:
   shell              Open an interactive shell in the worker's Nextcloud container
   logs               Print worker logs
   config             Render the resolved Compose configuration
+  compose <args...>  Run any Docker Compose command on the worker
   status             Run occ status in the worker
   urls               Print the worker's Nextcloud and Mailpit URLs
   db-exec <command...> Run a command in the selected database container
@@ -195,6 +196,13 @@ case "$command" in
 	config)
 		mkdir -p "$worker_volumes_dir"
 		compose config "$@"
+		;;
+	compose)
+		[ "$#" -gt 0 ] || {
+			echo "compose requires a command" >&2
+			exit 2
+		}
+		compose "$@"
 		;;
 	status)
 		compose exec -T nextcloud occ status

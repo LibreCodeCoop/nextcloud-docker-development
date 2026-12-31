@@ -118,13 +118,15 @@ services:
     image: mcr.microsoft.com/playwright:v1.65.1-noble
     profiles:
       - playwright
-    user: pwuser
+    # Same user as the files of the apps, so npm and test results can be written.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     volumes:
       - ${WORKER_VOLUMES_DIR:-./volumes}/nextcloud:/var/www/html
     working_dir: /var/www/html
     environment:
       - PLAYWRIGHT_BASE_URL=${PLAYWRIGHT_BASE_URL:-https://${NEXTCLOUD_HOST:-${COMPOSE_PROJECT_NAME}.localhost}}
       - NODE_ENV=test
+      - HOME=/tmp
       - CI=${CI:-false}
       - VIRTUAL_HOST=${COMPOSE_PROJECT_NAME}-playwright.localhost
       - VIRTUAL_PORT=9323
