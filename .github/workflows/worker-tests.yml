@@ -33,6 +33,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build default PHP development image
         run: sh .docker/bin/build-nextcloud-image
+      - name: Build Nginx development image
+        run: docker build --file .docker/Dockerfile.nginx --tag ghcr.io/librecodecoop/nextcloud-dev-nginx:latest .docker
       - name: Start isolated SQLite workers
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a up
@@ -148,6 +150,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build default PHP development image
         run: sh .docker/bin/build-nextcloud-image
+      - name: Build Nginx development image
+        run: docker build --file .docker/Dockerfile.nginx --tag ghcr.io/librecodecoop/nextcloud-dev-nginx:latest .docker
       - name: Start MariaDB worker
         env:
           MARIADB_VERSION: ${{ matrix.mariadb }}
@@ -210,6 +214,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build default PHP development image
         run: sh .docker/bin/build-nextcloud-image
+      - name: Build Nginx development image
+        run: docker build --file .docker/Dockerfile.nginx --tag ghcr.io/librecodecoop/nextcloud-dev-nginx:latest .docker
       - name: Add an app that is a Git worktree
         run: |
           git worktree add tests/worker/fixtures/workspace/worktree_app
