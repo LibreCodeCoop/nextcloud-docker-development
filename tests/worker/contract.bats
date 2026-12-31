@@ -31,7 +31,7 @@ setup() {
 @test "DB_TYPE selects PostgreSQL while DB_HOST remains the connection host" {
 	run env DB_TYPE=pgsql DB_HOST=database.internal sh "$WORKER" pg config
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"image: postgres:13-alpine"* ]]
+	[[ "$output" == *"image: postgres:17-alpine"* ]]
 	[[ "$output" == *"DB_TYPE: pgsql"* ]]
 	[[ "$output" == *"DB_HOST: database.internal"* ]]
 }
@@ -39,7 +39,7 @@ setup() {
 @test "legacy DB_HOST PostgreSQL selection still resolves the PostgreSQL service" {
 	run env DB_HOST=pgsql docker compose --project-directory "$REPO_ROOT" --file "$REPO_ROOT/docker-compose.yml" config
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"image: postgres:13-alpine"* ]]
+	[[ "$output" == *"image: postgres:17-alpine"* ]]
 }
 
 @test "SQLite is a supported worker backend" {

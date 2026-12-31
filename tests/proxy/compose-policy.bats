@@ -10,7 +10,7 @@ setup() {
 	grep -Eq '^[[:space:]]+image: redis:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$' "$REPO_ROOT/docker-compose.yml"
 	grep -Eq '^[[:space:]]+image: mysql:8\.4@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.database.yml"
 	[ "$(grep -Ec '^[[:space:]]+image: mariadb:[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.database.yml")" -eq "$(grep -c 'image: mariadb:' "$REPO_ROOT/.docker/docker-compose.database.yml")" ]
-	grep -Eq '^[[:space:]]+image: postgres:13-alpine@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.database.yml"
+	grep -Eq '^[[:space:]]+image: postgres:17-alpine@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.database.yml"
 	grep -Eq '^[[:space:]]+image: nginxproxy/nginx-proxy:[0-9]+\.[0-9]+\.[0-9]+-alpine@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.proxy.yml"
 	grep -Eq '^[[:space:]]+image: sebastienheyd/self-signed-proxy-companion:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.proxy.yml"
 }
