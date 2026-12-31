@@ -23,3 +23,4 @@ and other advanced configuration, see the
 - [App development](docs/apps-development.md)
 - [Worker workspaces and devcontainers](docs/worker-workspaces.md)
 - [FAQ](docs/faq.md)
+- [Guide for agents](AGENTS.md)
