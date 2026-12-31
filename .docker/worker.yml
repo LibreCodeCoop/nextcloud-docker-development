@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+services:
+  nextcloud:
+    volumes:
+      # Git objects of Nextcloud that all workers of this checkout share.
+      - ${WORKER_SHARED_DIR:?WORKER_SHARED_DIR is required}:/.shared

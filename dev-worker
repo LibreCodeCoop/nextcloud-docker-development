@@ -230,6 +230,7 @@ esac
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-ncdev-$worker_id}"
 export WORKER_VOLUMES_DIR="$worker_volumes_dir"
+export WORKER_SHARED_DIR="$repo_root/.workers/.shared"
 export DB_TYPE="$db_type"
 export DB_HOST="${DB_HOST:-$db_type}"
 if [ "$db_type" = "sqlite" ]; then
@@ -286,7 +287,8 @@ compose() {
 		set -- --file "$repo_root/.docker/workspace.yml" "$@"
 		[ ! -f "$worktrees_file" ] || set -- --file "$worktrees_file" "$@"
 	fi
-	docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" "$@"
+	docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
+		--file "$repo_root/.docker/worker.yml" "$@"
 }
 
 wait_for_mariadb() {
@@ -409,7 +411,7 @@ esac
 
 case "$command" in
 	up)
-		mkdir -p "$worker_volumes_dir"
+		mkdir -p "$worker_volumes_dir" "$WORKER_SHARED_DIR"
 		save_config
 		save_worktrees
 		start_services
@@ -428,7 +430,7 @@ case "$command" in
 		compose logs --no-color "$@"
 		;;
 	config)
-		mkdir -p "$worker_volumes_dir"
+		mkdir -p "$worker_volumes_dir" "$WORKER_SHARED_DIR"
 		compose config "$@"
 		;;
 	compose)

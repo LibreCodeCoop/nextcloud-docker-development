@@ -161,6 +161,11 @@ Each worker owns its Compose project name and mutable state under
 `.workers/<worker-id>`. The workspace is external source state and is never
 removed by `dev-worker destroy`.
 
+The workers of a checkout share the Git objects of Nextcloud, in
+`.workers/.shared`. Only the first worker of each version downloads the server,
+and each one has its own files, which you can change. Do not delete that directory
+while a worker exists.
+
 Workers can therefore run in parallel with different PHP, Nextcloud and
 database dimensions and with completely different application directories.
 

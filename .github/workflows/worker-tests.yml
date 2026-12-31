@@ -92,6 +92,15 @@ jobs:
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:set probe_user --value 'a b  c'
           test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_root)" = 'a b  c'
           test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_user)" = 'a b  c'
+      - name: Verify workers share the Git objects of the server
+        run: |
+          for worker in sqlite-a sqlite-b; do
+            sh ./dev-worker "$worker" exec git log -1
+            # The installation of Nextcloud changes .htaccess.
+            sh ./dev-worker "$worker" exec git diff --exit-code --stat HEAD -- . ':!.htaccess'
+            sh ./dev-worker "$worker" exec git -C 3rdparty log -1
+            test "$(sh ./dev-worker "$worker" exec du -sm .git | cut -f1)" -lt 20
+          done
       - name: Verify SQLite worker state isolation
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec sh -c 'printf alpha > /var/www/html/data/worker-probe'
