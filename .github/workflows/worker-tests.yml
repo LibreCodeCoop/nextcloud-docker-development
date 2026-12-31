@@ -117,6 +117,14 @@ jobs:
             printf 'Unexpected database containers:\n%s\n' "$database_containers" >&2
             exit 1
           fi
+      - name: Verify destroy leaves no containers and no network
+        run: |
+          sh ./dev-worker sqlite-b compose --profile playwright up -d playwright
+          sh ./dev-worker sqlite-b destroy
+          test ! -e .workers/sqlite-b
+          test -z "$(docker ps --all --quiet --filter label=com.docker.compose.project=ncdev-sqlite-b)"
+          test -z "$(docker network ls --quiet --filter label=com.docker.compose.project=ncdev-sqlite-b)"
+          sh ./dev-worker sqlite-a doctor
       - name: Collect worker logs
         if: failure()
         run: |

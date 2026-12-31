@@ -538,7 +538,7 @@ case "$command" in
 		start_services
 		;;
 	destroy)
-		compose down --remove-orphans
+		compose --profile '*' stop
 		# Mutable bind mounts contain files created by container UIDs. Clean the
 		# worker root through the existing Nextcloud image as root instead of
 		# relying on host ownership. The optional workspace is outside worker_root
@@ -546,6 +546,9 @@ case "$command" in
 		if [ -d "$worker_root" ]; then
 			in_worker_root 'find /worker -mindepth 1 -exec rm -rf -- {} +' >/dev/null 2>&1 || true
 		fi
+		# This comes after the cleanup, whose container needs the network. Services
+		# of all profiles count, because one that stays would keep the network too.
+		compose --profile '*' down --remove-orphans --volumes
 		case "$worker_root" in
 			"$repo_root"/.workers/"$worker_id"|"$repo_root"/.workers/"$worker_id"/) ;;
 			*)
