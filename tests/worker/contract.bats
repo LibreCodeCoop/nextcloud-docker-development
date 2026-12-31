@@ -97,6 +97,21 @@ setup() {
 	[[ "$output" == *'NCDD_APPS: ""'* ]]
 }
 
+@test "setup scripts come from the repository or from a chosen directory" {
+	run env DB_TYPE=sqlite sh "$WORKER" setup-dir config
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"source: $REPO_ROOT/.docker/setup.d"* ]]
+
+	cd "$BATS_TEST_TMPDIR"
+	mkdir scripts
+	run env NCDD_SETUP_DIR=scripts DB_TYPE=sqlite sh "$WORKER" setup-dir config
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"source: $(pwd -P)/scripts"* ]]
+
+	run env NCDD_SETUP_DIR=missing DB_TYPE=sqlite sh "$WORKER" setup-dir config
+	[ "$status" -eq 2 ]
+}
+
 @test "worker rejects a missing workspace before startup" {
 	run env NCDD_WORKSPACE="$REPO_ROOT/does-not-exist" sh "$WORKER" missing-workspace config
 	[ "$status" -eq 2 ]

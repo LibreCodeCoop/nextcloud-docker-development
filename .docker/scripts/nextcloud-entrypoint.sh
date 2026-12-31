@@ -144,6 +144,13 @@ EOF
         fi
     done
 
+    for script in /var/www/setup.d/*.sh; do
+        [[ -f "${script}" ]] || continue
+        echo "⌛️ Running $(basename "${script}") ..."
+        runuser -u www-data -- env HOME=/var/www bash "${script}" ||
+            echo "⚠️  $(basename "${script}") failed. See the messages above."
+    done
+
     echo "🥳 Setup completed !!!"
 fi
 

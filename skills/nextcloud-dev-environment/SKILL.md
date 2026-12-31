@@ -38,6 +38,7 @@ sh ./dev-worker issue-123 urls
 
 - `VERSION_NEXTCLOUD` is a branch of nextcloud/server (default: `master`).
 - `DB_TYPE` is `sqlite`, `mysql`, `mariadb` or `pgsql` (default: `mysql`).
+- `NCDD_SETUP_DIR` is a directory with `.sh` files to run after the installation.
 
 `up` saves the choices and the other commands reuse them. The database and the
 Nextcloud version of a worker cannot change: use a new ID for another version.
