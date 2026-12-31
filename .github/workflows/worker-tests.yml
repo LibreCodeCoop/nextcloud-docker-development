@@ -42,6 +42,12 @@ jobs:
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec php -r 'exit(extension_loaded("pdo_sqlite") ? 0 : 1);'
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ status | grep -q 'installed: true'
           DB_TYPE=sqlite sh ./dev-worker sqlite-b exec occ status | grep -q 'installed: true'
+      - name: Verify occ keeps arguments with spaces
+        run: |
+          DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:set probe_root --value 'a b  c'
+          DB_TYPE=sqlite sh ./dev-worker sqlite-a exec runuser -u www-data -- occ config:system:set probe_user --value 'a b  c'
+          test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_root)" = 'a b  c'
+          test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_user)" = 'a b  c'
       - name: Verify SQLite worker state isolation
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec sh -c 'printf alpha > /var/www/html/data/worker-probe'
