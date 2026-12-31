@@ -62,6 +62,8 @@ DB_TYPE=sqlite \
 sh ./dev-worker issue-123 up
 ```
 
+`up` saves these choices, so the next commands need only the worker ID.
+
 The complete workspace is mounted at:
 
 ```text
@@ -76,8 +78,6 @@ For an interactive development shell, use the worker command that keeps TTY
 allocation enabled:
 
 ```bash
-NCDD_WORKSPACE=/tmp/workspaces/issue-123 \
-DB_TYPE=sqlite \
 sh ./dev-worker issue-123 shell
 ```
 
@@ -87,8 +87,6 @@ Application-specific setup remains owned by the application repository or the
 agent operating the worker. Use `exec` for non-interactive commands:
 
 ```bash
-NCDD_WORKSPACE=/tmp/workspaces/issue-123 \
-DB_TYPE=sqlite \
 sh ./dev-worker issue-123 exec sh -lc \
   'cd /var/www/html/apps-extra/app_a && composer install'
 ```

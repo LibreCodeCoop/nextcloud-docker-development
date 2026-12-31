@@ -7,6 +7,7 @@ set -eu
 usage() {
 	cat <<'EOF'
 Usage: sh ./dev-worker <worker-id> <command> [arguments...]
+       sh ./dev-worker list [--json]
 
 Commands:
   up                 Start the isolated worker and wait until Nextcloud answers HTTP requests
@@ -24,7 +25,7 @@ Commands:
 exec and shell run as www-data, the user that owns the Nextcloud files.
 Use --root only for tasks that need it, such as installing system packages.
 
-Environment:
+Environment, saved by "up" and reused by the other commands of the worker:
   DB_TYPE=sqlite|mysql|mariadb|pgsql Database backend
   DB_HOST=<hostname>        Connection hostname (defaults to DB_TYPE)
   MARIADB_VERSION=<version> MariaDB series (default: 10.11)
@@ -35,10 +36,83 @@ Environment:
   NEXTCLOUD_PROTOCOL=http|https Public protocol (default: https)
   NCDD_WORKSPACE=<path>     Optional directory mounted as /var/www/html/apps-extra
   NCDD_APPS="<app> ..."      Extra apps to install, by name or Git URL (empty for none)
+
+Environment of a single command:
   NCDD_SHELL=<command>       Interactive shell command (default: bash)
   WORKER_READY_TIMEOUT=180  Seconds to wait until Nextcloud answers
 EOF
 }
+
+repo_root="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+saved_value() {
+	[ -f "$1" ] || return 0
+	sed -n "s/^$2=//p" "$1"
+}
+
+json_string() {
+	printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+}
+
+# What a worker really uses is read from its container, so the list is right
+# even when a value came from a default or from the .env file.
+list_workers() {
+	format="$1"
+	separator=''
+	[ "$format" = json ] && printf '['
+	[ "$format" = json ] || printf '%-20s %-10s %-14s %-5s %-9s %s\n' WORKER STATE NEXTCLOUD PHP DATABASE URL
+
+	for root in "$repo_root"/.workers/*/; do
+		[ -d "$root" ] || continue
+		id="$(basename "$root")"
+		project="$(saved_value "$root/config.env" COMPOSE_PROJECT_NAME)"
+		project="${project:-ncdev-$id}"
+		workspace="$(saved_value "$root/config.env" NCDD_WORKSPACE)"
+		container="$(docker ps --all --quiet \
+			--filter "label=com.docker.compose.project=$project" \
+			--filter label=com.docker.compose.service=nextcloud \
+			--filter label=com.docker.compose.oneoff=False)"
+		details=''
+		[ -z "$container" ] || details="$(docker inspect --format \
+			'state={{.State.Status}}{{println}}image={{.Config.Image}}{{println}}{{range .Config.Env}}{{println .}}{{end}}' \
+			"$container")"
+		detail() { printf '%s\n' "$details" | sed -n "s/^$1=//p"; }
+
+		state="$(detail state)"
+		state="${state:-absent}"
+		nextcloud="$(detail VERSION_NEXTCLOUD)"
+		php="$(detail image | sed -n 's/.*-php\([0-9]*\).*/\1/p')"
+		database="$(detail DB_TYPE)"
+		url=''
+		mailpit=''
+		if [ -n "$container" ]; then
+			url="$(detail NEXTCLOUD_PROTOCOL)://$(detail NEXTCLOUD_HOST)"
+			mailpit="https://$project-mailpit.localhost"
+		fi
+
+		if [ "$format" = json ]; then
+			printf '%s\n  {"id": %s, "state": %s, "nextcloud": %s, "php": %s, "database": %s, "workspace": %s, "url": %s, "mailpit": %s}' \
+				"$separator" "$(json_string "$id")" "$(json_string "$state")" \
+				"$(json_string "$nextcloud")" "$(json_string "$php")" \
+				"$(json_string "$database")" "$(json_string "$workspace")" \
+				"$(json_string "$url")" "$(json_string "$mailpit")"
+			separator=','
+		else
+			printf '%-20s %-10s %-14s %-5s %-9s %s\n' "$id" "$state" \
+				"${nextcloud:--}" "${php:--}" "${database:--}" "${url:--}"
+		fi
+	done
+
+	[ "$format" = json ] && printf '\n]\n'
+	return 0
+}
+
+if [ "${1:-}" = list ]; then
+	case "$#:${2:-}" in
+		1:) list_workers text; exit ;;
+		2:--json) list_workers json; exit ;;
+	esac
+fi
 
 [ "$#" -ge 2 ] || {
 	usage >&2
@@ -64,9 +138,65 @@ case "$worker_id" in
 		;;
 esac
 
-repo_root="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+worker_root="$repo_root/.workers/$worker_id"
+worker_volumes_dir="$worker_root/volumes"
+worker_config="$worker_root/config.env"
+config_keys='COMPOSE_PROJECT_NAME DB_TYPE DB_HOST MARIADB_VERSION DB_SQL_MODE PHP_VERSION VERSION_NEXTCLOUD NEXTCLOUD_HOST NEXTCLOUD_PROTOCOL NCDD_WORKSPACE NCDD_APPS'
+
+# The database and the Nextcloud version belong to the data of the worker.
+refuse_change() {
+	current="$(saved_value "$worker_config" "$1")"
+	current="${current:-$2}"
+	eval "requested=\${$1:-\$current}"
+	[ "$requested" = "$current" ] || {
+		echo "Worker $worker_id was created with $1=$current and cannot change to $requested." >&2
+		echo "Use another worker id, or destroy this worker first." >&2
+		exit 2
+	}
+}
+
+# Only "up" can change a worker. The other commands always use what it saved, so
+# a variable left over from another worker cannot reach the wrong one.
+load_config() {
+	[ -f "$worker_config" ] || return 0
+
+	if [ "$command" = up ]; then
+		refuse_change DB_TYPE mysql
+		refuse_change VERSION_NEXTCLOUD master
+		if [ "$(saved_value "$worker_config" DB_TYPE)" = mariadb ]; then
+			refuse_change MARIADB_VERSION 10.11
+		fi
+	fi
+
+	for key in $config_keys; do
+		if [ "$command" = up ]; then
+			eval "is_set=\${$key+yes}"
+			[ -z "$is_set" ] || continue
+		else
+			unset "$key"
+		fi
+		if grep -q "^$key=" "$worker_config"; then
+			value="$(saved_value "$worker_config" "$key")"
+			export "$key=$value"
+		fi
+	done
+}
+
+save_config() {
+	for key in $config_keys; do
+		eval "is_set=\${$key+yes}"
+		[ -n "$is_set" ] || continue
+		eval "printf '%s=%s\\n' \"\$key\" \"\$$key\""
+	done > "$worker_config"
+}
+
+load_config
 db_type="${DB_TYPE:-mysql}"
 workspace="${NCDD_WORKSPACE:-}"
+if [ "$command" = destroy ] && [ ! -d "$workspace" ]; then
+	# The workspace may be gone already, and it is not needed to destroy a worker.
+	workspace=''
+fi
 if [ -n "$workspace" ]; then
 	[ -d "$workspace" ] || {
 		echo "NCDD_WORKSPACE is not a directory: $workspace" >&2
@@ -84,9 +214,6 @@ case "$db_type" in
 		;;
 esac
 
-worker_root="$repo_root/.workers/$worker_id"
-worker_volumes_dir="$worker_root/volumes"
-
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-ncdev-$worker_id}"
 export WORKER_VOLUMES_DIR="$worker_volumes_dir"
 export DB_TYPE="$db_type"
@@ -96,6 +223,7 @@ if [ "$db_type" = "sqlite" ]; then
 	export DB_DRIVER=sqlite
 elif [ "$db_type" = "mariadb" ]; then
 	mariadb_version="${MARIADB_VERSION:-10.11}"
+	export MARIADB_VERSION="$mariadb_version"
 	mariadb_suffix="$(printf '%s' "$mariadb_version" | tr -d '.')"
 	case "$mariadb_suffix" in
 		*[!0-9]*|'')
@@ -191,6 +319,7 @@ esac
 case "$command" in
 	up)
 		mkdir -p "$worker_volumes_dir"
+		save_config
 		if [ "$db_type" = "sqlite" ]; then
 			compose up -d nextcloud nginx proxy-coordinator mailpit redis
 		elif [ "$db_type" = "mariadb" ]; then
