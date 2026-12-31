@@ -37,11 +37,34 @@ jobs:
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a up
           DB_TYPE=sqlite sh ./dev-worker sqlite-b up
+      - name: Verify workers answer as soon as they are reported ready
+        run: |
+          for worker in sqlite-a sqlite-b; do
+            curl --fail --silent --show-error --insecure \
+              --resolve "ncdev-$worker.localhost:443:127.0.0.1" \
+              "https://ncdev-$worker.localhost/status.php" | grep -q '"installed":true'
+          done
+      - name: Verify the container becomes healthy
+        run: |
+          container="$(docker ps --quiet --filter label=com.docker.compose.project=ncdev-sqlite-b --filter label=com.docker.compose.service=nextcloud)"
+          timeout 60 sh -c 'until [ "$(docker inspect --format "{{.State.Health.Status}}" "$1")" = healthy ]; do sleep 1; done' sh "$container"
+      - name: Verify commands run as the owner of the Nextcloud files
+        run: |
+          test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec id -un)" = www-data
+          test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec --root id -un)" = root
+          DB_TYPE=sqlite sh ./dev-worker sqlite-a exec touch /var/www/html/data/owner-probe
+          test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec stat -c %U /var/www/html/data/owner-probe)" = www-data
       - name: Verify SQLite runtime
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec php -r 'exit(extension_loaded("pdo_sqlite") ? 0 : 1);'
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ status | grep -q 'installed: true'
           DB_TYPE=sqlite sh ./dev-worker sqlite-b exec occ status | grep -q 'installed: true'
+      - name: Verify occ keeps arguments with spaces
+        run: |
+          DB_TYPE=sqlite sh ./dev-worker sqlite-a exec --root occ config:system:set probe_root --value 'a b  c'
+          DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:set probe_user --value 'a b  c'
+          test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_root)" = 'a b  c'
+          test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_user)" = 'a b  c'
       - name: Verify SQLite worker state isolation
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec sh -c 'printf alpha > /var/www/html/data/worker-probe'

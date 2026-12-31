@@ -29,3 +29,17 @@ updates:
       - "/tests/proxy/fixtures/"
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
+    # Each database service targets a fixed series; update only its image digest.
+    ignore:
+      - dependency-name: "mariadb"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+      - dependency-name: "mysql"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
+      - dependency-name: "postgres"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"

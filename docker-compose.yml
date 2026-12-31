@@ -1,7 +1,7 @@
 services:
   database:
     extends:
-      file: .docker/database-services.yml
+      file: .docker/docker-compose.database.yml
       service: ${DB_SERVICE_TYPE:-${DB_TYPE:-${DB_HOST:-mysql}}}
     networks:
       default:
@@ -43,6 +43,13 @@ services:
       - XDEBUG_CONFIG
       - XDEBUG_MODE
       - PHP_INI_SCAN_DIR=/usr/local/etc/php/conf.d:/var/www/php-config
+    # PHP-FPM only starts after the clone, installation and initial setup.
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000, $$errno, $$error, 1) ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
     extra_hosts:
       - host.docker.internal:host-gateway
   nginx:
