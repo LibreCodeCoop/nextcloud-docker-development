@@ -200,6 +200,15 @@ jobs:
               "https://ncdev-workspace.localhost/ocs/v2.php/cloud/user?format=json" | grep -q "\"id\":\"$user\""
           done
           test "$(sh ./dev-worker workspace exec occ config:system:get setup_order)" = 'www-data:/var/www:yes then second'
+      - name: Verify the doctor reports a healthy and a broken worker
+        run: |
+          sh ./dev-worker workspace doctor | tee /tmp/doctor
+          grep -q 'answers HTTP requests: yes' /tmp/doctor
+          grep -Eq '^sample_app +.* disabled' /tmp/doctor
+          sh ./dev-worker workspace compose stop nginx
+          if sh ./dev-worker workspace doctor > /tmp/doctor; then exit 1; fi
+          grep -Eq '^nginx +Exited' /tmp/doctor
+          sh ./dev-worker workspace up
       - name: Verify Git works in a worktree inside the container
         run: |
           sh ./dev-worker workspace exec git -C apps-extra/worktree_app status
