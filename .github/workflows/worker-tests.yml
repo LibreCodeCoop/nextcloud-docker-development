@@ -54,6 +54,33 @@ jobs:
           test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec --root id -un)" = root
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec touch /var/www/html/data/owner-probe
           test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec stat -c %U /var/www/html/data/owner-probe)" = www-data
+      - name: Verify Xdebug is off and can be changed while PHP-FPM runs
+        run: |
+          worker() { DB_TYPE=sqlite sh ./dev-worker sqlite-a "$@"; }
+          web_mode() {
+            curl --fail --silent --show-error --insecure \
+              --resolve ncdev-sqlite-a.localhost:443:127.0.0.1 \
+              https://ncdev-sqlite-a.localhost/updater/xdebug-probe.php
+          }
+          wait_for_web_mode() {
+            for _ in $(seq 20); do
+              if [ "$(web_mode 2>/dev/null)" = "$1" ]; then return 0; fi
+              sleep 1
+            done
+            echo "PHP-FPM did not switch to Xdebug mode: $1" >&2
+            return 1
+          }
+          worker exec sh -c 'mkdir -p updater && echo "<?php echo implode(\",\", xdebug_info(\"mode\")) ?: \"off\";" > updater/xdebug-probe.php'
+          test "$(worker exec xdebug)" = off
+          wait_for_web_mode off
+          worker exec --root xdebug on
+          test "$(worker exec xdebug)" = debug
+          wait_for_web_mode debug
+          worker exec --root xdebug off
+          wait_for_web_mode off
+          test "$(worker exec env XDEBUG_MODE=coverage xdebug)" = coverage
+          if worker exec --root xdebug wrong; then exit 1; fi
+          worker exec rm updater/xdebug-probe.php
       - name: Verify SQLite runtime
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec php -r 'exit(extension_loaded("pdo_sqlite") ? 0 : 1);'

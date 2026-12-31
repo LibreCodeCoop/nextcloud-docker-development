@@ -29,6 +29,7 @@ This will delete the database and Nextcloud volumes. Before do a backup of all t
   ```env
   XDEBUG_CONFIG=client_host=172.17.0.1 client_port=9003 start_with_request=yes
   ```
+- Turn on step debugging: `docker compose exec nextcloud xdebug on`
 #### Configuring IDE
 - Open the IDE on folder `volumes/nextcloud`
 - setup the extension [PHP Debug](https://marketplace.visualstudio.com/items?itemName=xdebug.php-debug) or [PHP Extension Pack](https://marketplace.visualstudio.com/items?itemName=xdebug.php-pack)

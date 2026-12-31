@@ -22,13 +22,27 @@ Base images are pinned to a PHP patch version and OCI digest. Dependabot can
 update patches and digests within each supported PHP minor series. A new PHP
 minor version requires an explicit Dockerfile and publishing-matrix change.
 
-Xdebug can be configured with its native `XDEBUG_MODE` variable:
+Xdebug is installed but off, because it slows every request down. Change its
+mode while the environment is running:
 
 ```bash
-XDEBUG_MODE=debug docker compose up
-XDEBUG_MODE=develop,debug docker compose up
-XDEBUG_MODE=coverage docker compose up
+docker compose exec nextcloud xdebug on             # step debugging
+docker compose exec nextcloud xdebug develop,debug  # any Xdebug mode
+docker compose exec nextcloud xdebug off
+docker compose exec nextcloud xdebug                # show the current mode
 ```
+
+In a worker, use `sh ./dev-worker <worker-id> exec --root xdebug on`. The choice
+is kept until you change it.
+
+To use a mode in a single command, such as test coverage, set `XDEBUG_MODE`:
+
+```bash
+docker compose exec -u www-data -e XDEBUG_MODE=coverage nextcloud <command>
+```
+
+`XDEBUG_MODE` can also be set before `docker compose up`. It then has priority
+over the `xdebug` command.
 
 ## Database
 
