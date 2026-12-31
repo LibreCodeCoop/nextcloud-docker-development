@@ -46,7 +46,7 @@ services:
       - MARIADB_USER=${MYSQL_USER:-nextcloud}
       - MARIADB_PASSWORD=${MYSQL_PASSWORD:-nextcloud}
   pgsql:
-    image: postgres:13-alpine@sha256:fb9065b6e3e213bdc07edd372a5b2a26245840b7fb65d1fd8b6700106d51805c
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     volumes:
       - ${WORKER_VOLUMES_DIR:-../volumes}/postgres/data:/var/lib/postgresql/data
     ports:
