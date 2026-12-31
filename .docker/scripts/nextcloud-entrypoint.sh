@@ -117,24 +117,32 @@ EOF
 
     occ config:system:set auth.bruteforce.protection.enabled --value false --type boolean
 
-    if [ ! -d "apps-extra/hmr_enabler" ]; then
-        echo "⌛️ Installing hmr_enabler app to be possible use Vue Developer Tools"
-        runuser -u www-data -- git clone --progress --single-branch --depth 1 https://github.com/nextcloud/hmr_enabler apps-extra/hmr_enabler
-        runuser -u www-data -- composer install --working-dir=apps-extra/hmr_enabler
-        runuser -u www-data -- occ app:enable hmr_enabler
-    fi
+    # Extra apps stay out of apps-extra, which holds only the apps of the developer
+    for app in ${NCDD_APPS}; do
+        case "${app}" in
+            *://*) app_url="${app}" ;;
+            *) app_url="https://github.com/nextcloud/${app}" ;;
+        esac
+        app_id="$(basename "${app_url}" .git)"
 
-    if [ ! -d "apps-extra/viewer" ]; then
-        echo "⌛️ Installing viewer app..."
-        runuser -u www-data -- git clone --progress --single-branch --depth 1 https://github.com/nextcloud/viewer apps-extra/viewer
-        runuser -u www-data -- occ app:enable viewer
-    fi
+        if [[ -d "apps/${app_id}" || -d "apps-extra/${app_id}" ]]; then
+            echo "ℹ️  App ${app_id} is already available. Skipping."
+            continue
+        fi
 
-    if [ ! -d "apps-extra/files_pdfviewer" ]; then
-        echo "⌛️ Installing files_pdfviewer app..."
-        runuser -u www-data -- git clone --progress --single-branch --depth 1 https://github.com/nextcloud/files_pdfviewer apps-extra/files_pdfviewer
-        runuser -u www-data -- occ app:enable files_pdfviewer
-    fi
+        # Use the branch of this Nextcloud version. Apps without it support many
+        # versions in their default branch.
+        app_branch=()
+        if git ls-remote --exit-code --heads "${app_url}" "refs/heads/${VERSION_NEXTCLOUD}" > /dev/null; then
+            app_branch=(--branch "${VERSION_NEXTCLOUD}")
+        fi
+
+        echo "⌛️ Installing app ${app_id} ..."
+        if ! runuser -u www-data -- git clone --depth 1 "${app_branch[@]}" "${app_url}" "apps-writable/${app_id}" ||
+            ! occ app:enable "${app_id}"; then
+            echo "⚠️  Could not install app ${app_id}. See the messages above."
+        fi
+    done
 
     echo "🥳 Setup completed !!!"
 fi

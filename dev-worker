@@ -33,6 +33,7 @@ Environment:
   NEXTCLOUD_HOST=<hostname>  Public hostname (default: <project>.localhost)
   NEXTCLOUD_PROTOCOL=http|https Public protocol (default: https)
   NCDD_WORKSPACE=<path>     Optional directory mounted as /var/www/html/apps-extra
+  NCDD_APPS="<app> ..."      Extra apps to install, by name or Git URL (empty for none)
   NCDD_SHELL=<command>       Interactive shell command (default: bash)
   WORKER_READY_TIMEOUT=180  Seconds to wait until Nextcloud answers
 EOF

@@ -87,6 +87,16 @@ setup() {
 	[[ "$output" != *"target: /var/www/html/apps-extra/other_app"* ]]
 }
 
+@test "extra apps can be chosen or disabled" {
+	run env NCDD_APPS='one https://example.com/two' DB_TYPE=sqlite sh "$WORKER" extra-apps config
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"NCDD_APPS: one https://example.com/two"* ]]
+
+	run env NCDD_APPS= DB_TYPE=sqlite sh "$WORKER" extra-apps config
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'NCDD_APPS: ""'* ]]
+}
+
 @test "worker rejects a missing workspace before startup" {
 	run env NCDD_WORKSPACE="$REPO_ROOT/does-not-exist" sh "$WORKER" missing-workspace config
 	[ "$status" -eq 2 ]
