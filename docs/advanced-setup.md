@@ -138,6 +138,20 @@ docker compose \
 	up
 ```
 
+## End-to-end tests
+
+Run the Playwright tests of any app in the Playwright container:
+
+```bash
+sh .docker/bin/test-e2e apps-extra/my_app
+sh .docker/bin/test-e2e --ui apps-extra/my_app       # interactive UI
+sh .docker/bin/test-e2e --report apps-extra/my_app   # last HTML report
+```
+
+Add `--worker <worker-id>` to test in a worker. Other options go to Playwright,
+such as `--grep "creates a file"`. The UI and the report open in your browser at
+`https://<compose-project>-playwright.localhost`.
+
 ## Public Nextcloud URL
 
 By default, each environment is available through the shared proxy at
