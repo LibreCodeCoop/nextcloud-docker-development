@@ -40,6 +40,20 @@ application an agent intends to modify.
 Without `NCDD_WORKSPACE`, the existing local
 `volumes/nextcloud/apps-extra` behavior is unchanged.
 
+## Git worktrees
+
+An app can be a Git worktree. `up` also mounts the repository that owns it, at
+the same path as on the host, so Git works inside the container too:
+
+```bash
+git -C /work/my_app worktree add /work/issue-123/my_app -b issue-123
+NCDD_WORKSPACE=/work/issue-123 sh ./dev-worker issue-123 up
+sh ./dev-worker issue-123 exec git -C apps-extra/my_app status
+```
+
+Run `up` again after adding a worktree to a running worker. Create and remove
+worktrees on the host, because the container does not see all of them.
+
 ## Runtime dimensions
 
 The workspace reuses the same worker dimensions as the base environment:

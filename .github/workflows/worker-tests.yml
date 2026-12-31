@@ -174,6 +174,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build default PHP development image
         run: sh .docker/bin/build-nextcloud-image
+      - name: Add an app that is a Git worktree
+        run: |
+          git worktree add tests/worker/fixtures/workspace/worktree_app
+          echo "HOST_UID=$(id -u)" >> "$GITHUB_ENV"
       - name: Start worker with a multi-app workspace
         env:
           NCDD_WORKSPACE: ${{ github.workspace }}/tests/worker/fixtures/workspace
@@ -185,11 +189,16 @@ jobs:
           test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec cat /var/www/html/apps-extra/sample_app/marker.txt)" = alpha
           test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec cat /var/www/html/apps-extra/other_app/marker.txt)" = other
           DB_TYPE=sqlite sh ./dev-worker workspace status | grep -q 'installed: true'
+      - name: Verify Git works in a worktree inside the container
+        run: |
+          sh ./dev-worker workspace exec git -C apps-extra/worktree_app status
+          sh ./dev-worker workspace exec git -C apps-extra/worktree_app tag created-in-container
+          test "$(git rev-parse created-in-container)" = "$(git rev-parse HEAD)"
       - name: Verify extra apps work and stay out of the workspace
         env:
           NCDD_WORKSPACE: ${{ github.workspace }}/tests/worker/fixtures/workspace
         run: |
-          test "$(ls -x "$NCDD_WORKSPACE" | xargs)" = 'other_app sample_app'
+          test "$(ls -x "$NCDD_WORKSPACE" | xargs)" = 'other_app sample_app worktree_app'
           for app in hmr_enabler viewer files_pdfviewer; do
             test "$(DB_TYPE=sqlite sh ./dev-worker workspace exec occ config:app:get "$app" enabled)" = yes
           done

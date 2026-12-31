@@ -242,15 +242,37 @@ else
 	export DB_SERVICE_TYPE="${DB_SERVICE_TYPE:-$db_type}"
 fi
 
+worktrees_file="$worker_root/worktrees.yml"
+
+# A Git worktree points to its main repository by absolute path. Mounting that
+# repository at the same path lets Git work inside the container.
+save_worktrees() {
+	rm -f "$worktrees_file"
+	[ -n "$workspace" ] || return 0
+
+	repositories="$(for git_file in "$workspace"/*/.git; do
+		[ -f "$git_file" ] || continue
+		git_dir="$(sed -n 's/^gitdir: //p' "$git_file")"
+		case "$git_dir" in /*) ;; *) continue ;; esac
+		[ -f "$git_dir/commondir" ] || continue
+		(CDPATH= cd -- "$git_dir" && cd -- "$(cat commondir)" && pwd)
+	done | sort -u)"
+	[ -n "$repositories" ] || return 0
+
+	{
+		printf 'services:\n  nextcloud:\n    volumes:\n'
+		printf '%s\n' "$repositories" | sed "s/'/''/g; s/\\$/\$\$/g" | while IFS= read -r repository; do
+			printf "      - type: bind\n        source: '%s'\n        target: '%s'\n" "$repository" "$repository"
+		done
+	} > "$worktrees_file"
+}
+
 compose() {
 	if [ -n "$workspace" ]; then
-		docker compose --project-directory "$repo_root" \
-			--file "$repo_root/docker-compose.yml" \
-			--file "$repo_root/.docker/workspace.yml" "$@"
-	else
-		docker compose --project-directory "$repo_root" \
-			--file "$repo_root/docker-compose.yml" "$@"
+		set -- --file "$repo_root/.docker/workspace.yml" "$@"
+		[ ! -f "$worktrees_file" ] || set -- --file "$worktrees_file" "$@"
 	fi
+	docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" "$@"
 }
 
 wait_for_mariadb() {
@@ -320,6 +342,7 @@ case "$command" in
 	up)
 		mkdir -p "$worker_volumes_dir"
 		save_config
+		save_worktrees
 		if [ "$db_type" = "sqlite" ]; then
 			compose up -d nextcloud nginx proxy-coordinator mailpit redis
 		elif [ "$db_type" = "mariadb" ]; then
