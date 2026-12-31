@@ -57,7 +57,7 @@ setup() {
 		[[ "$output" == *"image: mariadb:$version"* ]]
 		[[ "$output" == *"DB_TYPE: mariadb"* ]]
 		[[ "$output" == *"DB_DRIVER: mysql"* ]]
-		grep -q "^  $service:" "$REPO_ROOT/.docker/database-services.yml"
+		grep -q "^  $service:" "$REPO_ROOT/.docker/docker-compose.database.yml"
 	done
 }
 

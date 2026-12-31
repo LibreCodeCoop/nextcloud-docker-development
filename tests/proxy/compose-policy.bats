@@ -8,10 +8,20 @@ setup() {
 	grep -Eq '^[[:space:]]+image: docker:[0-9]+\.[0-9]+\.[0-9]+-cli@sha256:[0-9a-f]{64}$' "$REPO_ROOT/docker-compose.yml"
 	grep -Eq '^[[:space:]]+image: axllent/mailpit:v[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$' "$REPO_ROOT/docker-compose.yml"
 	grep -Eq '^[[:space:]]+image: redis:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$' "$REPO_ROOT/docker-compose.yml"
-	grep -Eq '^[[:space:]]+image: mysql:8\.4@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/database-services.yml"
-	grep -Eq '^[[:space:]]+image: postgres:13-alpine@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/database-services.yml"
+	grep -Eq '^[[:space:]]+image: mysql:8\.4@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.database.yml"
+	[ "$(grep -Ec '^[[:space:]]+image: mariadb:[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.database.yml")" -eq "$(grep -c 'image: mariadb:' "$REPO_ROOT/.docker/docker-compose.database.yml")" ]
+	grep -Eq '^[[:space:]]+image: postgres:13-alpine@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.database.yml"
 	grep -Eq '^[[:space:]]+image: nginxproxy/nginx-proxy:[0-9]+\.[0-9]+\.[0-9]+-alpine@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.proxy.yml"
 	grep -Eq '^[[:space:]]+image: sebastienheyd/self-signed-proxy-companion:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$' "$REPO_ROOT/.docker/docker-compose.proxy.yml"
+}
+
+@test "every Compose file with an image is visible to Dependabot" {
+	# Same file name rule as Dependabot's docker-compose ecosystem.
+	files="$(grep -rlE '^[[:space:]]+image:' "$REPO_ROOT/.docker" "$REPO_ROOT/tests" "$REPO_ROOT"/*.yml --include='*.yml' --include='*.yaml')"
+	[ -n "$files" ]
+	for file in $files; do
+		basename "$file" | grep -Eiq '(docker-)?compose(-[[:alnum:]_]+)?(\.[[:alnum:]_-]+)?\.ya?ml'
+	done
 }
 
 @test "proxy helper reuses the coordinator image instead of duplicating its version" {
@@ -32,7 +42,7 @@ setup() {
 
 @test "network bind settings are scoped per infrastructure service" {
 	proxy_compose="$REPO_ROOT/.docker/docker-compose.proxy.yml"
-	database_compose="$REPO_ROOT/.docker/database-services.yml"
+	database_compose="$REPO_ROOT/.docker/docker-compose.database.yml"
 
 	grep -Fq '"${PROXY_IP_BIND:-127.0.0.1}:80:80"' "$proxy_compose"
 	grep -Fq '"${PROXY_IP_BIND:-127.0.0.1}:443:443"' "$proxy_compose"
