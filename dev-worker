@@ -8,6 +8,10 @@ usage() {
 	cat <<'EOF'
 Usage: sh ./dev-worker <worker-id> <command> [arguments...]
        sh ./dev-worker list [--json]
+       sh ./dev-worker browser
+
+list shows the workers of this checkout. browser is an MCP server that lets an
+agent open the addresses of all workers in a browser.
 
 Commands:
   up                 Start the isolated worker and wait until Nextcloud answers HTTP requests
@@ -18,8 +22,12 @@ Commands:
   config             Render the resolved Compose configuration
   compose <args...>  Run any Docker Compose command on the worker
   status             Run occ status in the worker
+  doctor             Show the services, versions, apps and recent errors of the worker
   urls               Print the worker's Nextcloud and Mailpit URLs
   db-exec <command...> Run a command in the selected database container
+  reset              Install Nextcloud again, without downloading the server
+  snapshot [name]    Save the database, files and configuration, or list what was saved
+  restore <name>     Go back to a snapshot
   destroy            Stop the worker and remove only its mutable state
 
 exec and shell run as www-data, the user that owns the Nextcloud files.
@@ -113,6 +121,15 @@ if [ "${1:-}" = list ]; then
 		1:) list_workers text; exit ;;
 		2:--json) list_workers json; exit ;;
 	esac
+fi
+
+if [ "$*" = browser ]; then
+	docker container inspect librecode-dev-proxy >/dev/null 2>&1 || {
+		echo "The browser needs a running environment. Start a worker first." >&2
+		exit 1
+	}
+	exec docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
+		run --rm -T browser
 fi
 
 [ "$#" -ge 2 ] || {
@@ -226,6 +243,7 @@ esac
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-ncdev-$worker_id}"
 export WORKER_VOLUMES_DIR="$worker_volumes_dir"
+export WORKER_SHARED_DIR="$repo_root/.workers/.shared"
 export DB_TYPE="$db_type"
 export DB_HOST="${DB_HOST:-$db_type}"
 if [ "$db_type" = "sqlite" ]; then
@@ -282,7 +300,8 @@ compose() {
 		set -- --file "$repo_root/.docker/workspace.yml" "$@"
 		[ ! -f "$worktrees_file" ] || set -- --file "$worktrees_file" "$@"
 	fi
-	docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" "$@"
+	docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
+		--file "$repo_root/.docker/worker.yml" "$@"
 }
 
 wait_for_mariadb() {
@@ -338,6 +357,61 @@ wait_until_ready() {
 	done
 }
 
+start_services() {
+	if [ "$db_type" = "sqlite" ]; then
+		compose up -d nextcloud nginx proxy-coordinator mailpit redis
+	elif [ "$db_type" = "mariadb" ]; then
+		compose up -d database
+		wait_for_mariadb
+		if [ -n "${DB_SQL_MODE:-}" ]; then
+			case "${DB_SQL_MODE}" in
+				*[!A-Z0-9_,]*) echo "DB_SQL_MODE contains unsupported characters" >&2; exit 2 ;;
+			esac
+			compose exec -T database mariadb -uroot -p"${MYSQL_ROOT_PASSWORD:-root}" -e "SET GLOBAL sql_mode='${DB_SQL_MODE}'"
+		fi
+		compose up -d
+	else
+		compose up -d
+	fi
+	wait_until_ready
+}
+
+# Containers create files with their own users, so change them as root in one.
+in_worker_root() {
+	docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
+		run --rm --no-deps -T -u 0 --entrypoint sh -v "$worker_root:/worker" nextcloud -c "$@"
+}
+
+# The server source, the workspace and the certificates are not part of the data.
+data_directories='mysql/data mariadb/data postgres/data nextcloud/data nextcloud/apps-writable'
+remove_data="
+	cd /worker/volumes
+	for directory in $data_directories; do
+		[ ! -d \"\$directory\" ] || find \"\$directory\" -mindepth 1 -delete
+	done
+	find nextcloud/config -name '*config.php' -delete
+"
+
+stop_services() {
+	[ -f "$worker_config" ] || {
+		echo "Worker $worker_id was not started yet. Run \"up\" first." >&2
+		exit 2
+	}
+	compose stop
+	# Redis would keep the cache of the data that is about to change.
+	compose rm --force --stop --volumes redis
+}
+
+snapshot_file() {
+	case "$1" in
+		*[!a-z0-9_-]*|'')
+			echo "Invalid snapshot name: $1" >&2
+			exit 2
+			;;
+	esac
+	printf '%s/snapshots/%s.tar' "$worker_root" "$1"
+}
+
 container_user=www-data
 case "$command" in
 	exec|shell)
@@ -350,25 +424,10 @@ esac
 
 case "$command" in
 	up)
-		mkdir -p "$worker_volumes_dir"
+		mkdir -p "$worker_volumes_dir" "$WORKER_SHARED_DIR"
 		save_config
 		save_worktrees
-		if [ "$db_type" = "sqlite" ]; then
-			compose up -d nextcloud nginx proxy-coordinator mailpit redis
-		elif [ "$db_type" = "mariadb" ]; then
-			compose up -d database
-			wait_for_mariadb
-			if [ -n "${DB_SQL_MODE:-}" ]; then
-				case "${DB_SQL_MODE}" in
-					*[!A-Z0-9_,]*) echo "DB_SQL_MODE contains unsupported characters" >&2; exit 2 ;;
-				esac
-				compose exec -T database mariadb -uroot -p"${MYSQL_ROOT_PASSWORD:-root}" -e "SET GLOBAL sql_mode='${DB_SQL_MODE}'"
-			fi
-			compose up -d
-		else
-			compose up -d
-		fi
-		wait_until_ready
+		start_services
 		;;
 	exec)
 		[ "$#" -gt 0 ] || {
@@ -384,7 +443,7 @@ case "$command" in
 		compose logs --no-color "$@"
 		;;
 	config)
-		mkdir -p "$worker_volumes_dir"
+		mkdir -p "$worker_volumes_dir" "$WORKER_SHARED_DIR"
 		compose config "$@"
 		;;
 	compose)
@@ -396,6 +455,18 @@ case "$command" in
 		;;
 	status)
 		compose exec -T nextcloud occ status
+		;;
+	doctor)
+		echo '== Services =='
+		compose ps --all --format 'table {{.Service}}\t{{.Status}}'
+		answers=no
+		if nextcloud_answers; then answers=yes; fi
+		printf '\nNextcloud answers HTTP requests: %s\n' "$answers"
+		compose exec -T -u www-data nextcloud php < "$repo_root/.docker/scripts/doctor.php" || true
+		[ "$answers" = yes ] || {
+			printf '\nSee the logs of the containers: sh ./dev-worker %s logs nextcloud nginx\n' "$worker_id"
+			exit 1
+		}
 		;;
 	urls)
 		printf 'Nextcloud: %s://%s\n' "${NEXTCLOUD_PROTOCOL:-https}" "${NEXTCLOUD_HOST:-$COMPOSE_PROJECT_NAME.localhost}"
@@ -412,6 +483,60 @@ case "$command" in
 		}
 		compose exec -T database "$@"
 		;;
+	reset)
+		stop_services
+		in_worker_root "set -e; $remove_data"
+		start_services
+		;;
+	snapshot)
+		if [ "$#" -eq 0 ]; then
+			for file in "$worker_root"/snapshots/*.tar; do
+				[ ! -f "$file" ] || basename "$file" .tar
+			done
+			exit 0
+		fi
+		file="$(snapshot_file "$1")"
+		[ ! -e "$file" ] || {
+			echo "Snapshot already exists: $file" >&2
+			exit 2
+		}
+		stop_services
+		mkdir -p "$worker_root/snapshots"
+		status=0
+		# shellcheck disable=SC2016
+		in_worker_root '
+			set -e
+			cd /worker/volumes
+			for directory in nextcloud/config $1; do
+				[ ! -d "$directory" ] || set -- "$@" "$directory"
+			done
+			shift
+			tar -cf "/worker/snapshots/$0.tar.partial" "$@"
+			mv "/worker/snapshots/$0.tar.partial" "/worker/snapshots/$0.tar"
+		' "$1" "$data_directories" || status=$?
+		start_services
+		exit "$status"
+		;;
+	restore)
+		[ "$#" -eq 1 ] || {
+			echo "restore requires the name of a snapshot" >&2
+			exit 2
+		}
+		file="$(snapshot_file "$1")"
+		[ -f "$file" ] || {
+			echo "Snapshot not found: $1" >&2
+			exit 2
+		}
+		# Nothing is stopped or removed when the file is damaged.
+		# shellcheck disable=SC2016
+		in_worker_root 'tar -tf "/worker/snapshots/$0.tar" > /dev/null' "$1" || {
+			echo "Snapshot cannot be read: $file" >&2
+			exit 1
+		}
+		stop_services
+		in_worker_root "set -e; $remove_data tar -xpf \"/worker/snapshots/\$0.tar\"" "$1"
+		start_services
+		;;
 	destroy)
 		compose down --remove-orphans
 		# Mutable bind mounts contain files created by container UIDs. Clean the
@@ -419,9 +544,7 @@ case "$command" in
 		# relying on host ownership. The optional workspace is outside worker_root
 		# and is never removed.
 		if [ -d "$worker_root" ]; then
-			docker compose --project-directory "$repo_root" --file "$repo_root/docker-compose.yml" \
-				run --rm --no-deps -u 0 --entrypoint sh -v "$worker_root:/worker" nextcloud \
-				-c 'find /worker -mindepth 1 -exec rm -rf -- {} +' >/dev/null 2>&1 || true
+			in_worker_root 'find /worker -mindepth 1 -exec rm -rf -- {} +' >/dev/null 2>&1 || true
 		fi
 		case "$worker_root" in
 			"$repo_root"/.workers/"$worker_id"|"$repo_root"/.workers/"$worker_id"/) ;;

@@ -119,11 +119,73 @@ sh ./dev-worker pr-123 exec --root apt-get update
 This lets agents create whatever set of app worktrees a task requires without
 expanding the NCDD API for individual applications.
 
+## When something is wrong
+
+`doctor` shows in one place the services, the versions of Nextcloud and PHP, the
+apps of the workspace and the recent errors of `data/nextcloud.log`. Repeated
+errors appear once, with a counter:
+
+```bash
+sh ./dev-worker pr-123 doctor
+```
+
+It fails when Nextcloud does not answer HTTP requests, so scripts can use it as a
+check.
+
+## A browser for agents
+
+`browser` is an [MCP server](https://github.com/microsoft/playwright-mcp) that lets
+an agent open pages, click, type and see the screen. Add it to the agent:
+
+```json
+{
+  "mcpServers": {
+    "nextcloud-browser": {
+      "command": "sh",
+      "args": ["/path/to/nextcloud-docker-development/dev-worker", "browser"]
+    }
+  }
+}
+```
+
+It opens the addresses that `urls` prints, of any worker, and accepts their
+self-signed certificates. Each session starts without cookies. Start a worker
+before the agent connects, because the browser uses the network of the proxy.
+Without `dev-worker`, the command is `docker compose run --rm -T browser`.
+
+## Go back to a known state
+
+`reset` installs Nextcloud again without downloading the server, so it is much
+faster than a new worker. It installs the extra apps and runs the setup scripts
+again:
+
+```bash
+sh ./dev-worker pr-123 reset
+```
+
+`snapshot` saves the database, the files of the users, the configuration and the
+extra apps. `restore` goes back to that point:
+
+```bash
+sh ./dev-worker pr-123 snapshot before-migration
+sh ./dev-worker pr-123 restore before-migration
+sh ./dev-worker pr-123 snapshot   # list the snapshots
+```
+
+These commands stop the services for a moment. They never change your apps nor
+the server source. Snapshots are the files `.workers/<worker-id>/snapshots/*.tar`:
+delete the ones you do not need. `destroy` removes them too.
+
 ## Isolation and cleanup
 
 Each worker owns its Compose project name and mutable state under
 `.workers/<worker-id>`. The workspace is external source state and is never
 removed by `dev-worker destroy`.
+
+The workers of a checkout share the Git objects of Nextcloud, in
+`.workers/.shared`. Only the first worker of each version downloads the server,
+and each one has its own files, which you can change. Do not delete that directory
+while a worker exists.
 
 Workers can therefore run in parallel with different PHP, Nextcloud and
 database dimensions and with completely different application directories.

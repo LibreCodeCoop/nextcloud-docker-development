@@ -146,6 +146,14 @@ services:
     restart: unless-stopped
     networks:
       - default
+  # MCP server that lets an agent control a browser. It uses the network of the
+  # proxy, so it opens the same *.localhost addresses as the browser of a person.
+  browser:
+    image: mcr.microsoft.com/playwright/mcp:v0.0.88@sha256:e2b408bd18452f9fcdbdda0d00c8377c430aaa6525cdc647e06557e4ec240fd3
+    profiles:
+      - browser
+    command: ["--isolated", "--ignore-https-errors"]
+    network_mode: container:librecode-dev-proxy
   signal-gateway:
     image: bbernhard/signal-cli-rest-api:latest
     profiles:

@@ -92,6 +92,15 @@ jobs:
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:set probe_user --value 'a b  c'
           test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_root)" = 'a b  c'
           test "$(DB_TYPE=sqlite sh ./dev-worker sqlite-a exec occ config:system:get probe_user)" = 'a b  c'
+      - name: Verify workers share the Git objects of the server
+        run: |
+          for worker in sqlite-a sqlite-b; do
+            sh ./dev-worker "$worker" exec git log -1
+            # The installation of Nextcloud changes .htaccess.
+            sh ./dev-worker "$worker" exec git diff --exit-code --stat HEAD -- . ':!.htaccess'
+            sh ./dev-worker "$worker" exec git -C 3rdparty log -1
+            test "$(sh ./dev-worker "$worker" exec du -sm .git | cut -f1)" -lt 20
+          done
       - name: Verify SQLite worker state isolation
         run: |
           DB_TYPE=sqlite sh ./dev-worker sqlite-a exec sh -c 'printf alpha > /var/www/html/data/worker-probe'
@@ -151,6 +160,25 @@ jobs:
           esac
           DB_TYPE=mariadb sh ./dev-worker "$worker" db-exec mariadb -uroot -proot -Nse 'SELECT @@GLOBAL.sql_mode' | grep -q 'ONLY_FULL_GROUP_BY'
           DB_TYPE=mariadb sh ./dev-worker "$worker" status | grep -q 'installed: true'
+      - name: Verify snapshot, restore and reset
+        env:
+          MARIADB_VERSION: ${{ matrix.mariadb }}
+        run: |
+          worker() { sh ./dev-worker "maria-${MARIADB_VERSION//./-}" "$@"; }
+          probe() { worker exec occ config:app:get core snapshot_probe || true; }
+          worker exec occ config:app:set core snapshot_probe --value=saved
+          worker exec sh -c 'echo saved > data/snapshot-probe'
+          worker snapshot probe
+          worker exec occ config:app:set core snapshot_probe --value=changed
+          worker exec sh -c 'echo changed > data/snapshot-probe'
+          worker restore probe
+          test "$(probe)" = saved
+          test "$(worker exec cat data/snapshot-probe)" = saved
+          worker reset
+          test -z "$(probe)"
+          worker exec test ! -e data/snapshot-probe
+          test "$(worker exec occ config:app:get viewer enabled)" = yes
+          worker doctor
       - name: Collect worker logs
         if: failure()
         env:
@@ -193,6 +221,20 @@ jobs:
       - name: Verify setup scripts ran in order
         run: |
           test "$(sh ./dev-worker workspace exec occ config:system:get setup_order)" = 'www-data:/var/www:yes then second'
+      - name: Verify an agent can open Nextcloud in the browser
+        run: |
+          bash tests/worker/browser-probe.sh https://ncdev-workspace.localhost/login | tee /tmp/browser
+          grep -q 'Page URL: https://ncdev-workspace.localhost/login' /tmp/browser
+          grep -q 'textbox "Password"' /tmp/browser
+      - name: Verify the doctor reports a healthy and a broken worker
+        run: |
+          sh ./dev-worker workspace doctor | tee /tmp/doctor
+          grep -q 'answers HTTP requests: yes' /tmp/doctor
+          grep -Eq '^sample_app +.* disabled' /tmp/doctor
+          sh ./dev-worker workspace compose stop nginx
+          if sh ./dev-worker workspace doctor > /tmp/doctor; then exit 1; fi
+          grep -Eq '^nginx +Exited' /tmp/doctor
+          sh ./dev-worker workspace up
       - name: Verify Git works in a worktree inside the container
         run: |
           sh ./dev-worker workspace exec git -C apps-extra/worktree_app status

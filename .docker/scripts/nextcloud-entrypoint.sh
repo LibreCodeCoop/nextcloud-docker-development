@@ -8,11 +8,8 @@ groupmod --non-unique --gid "${HOST_GID}" www-data
 if [ ! -d ".git" ]; then
     chown -R www-data:www-data .
     runuser -u www-data -- git config --global --add safe.directory /var/www/html
-    runuser -u www-data -- git init
-    runuser -u www-data -- git remote add origin https://github.com/nextcloud/server
-    runuser -u www-data -- git fetch --depth=1 origin "${VERSION_NEXTCLOUD}"
-    runuser -u www-data -- git checkout "${VERSION_NEXTCLOUD}"
-    runuser -u www-data -- git submodule update --init --recursive
+    [ ! -d /.shared ] || chown www-data:www-data /.shared
+    runuser -u www-data -- bash /var/www/scripts/clone-nextcloud.sh "${VERSION_NEXTCLOUD}" /.shared
 fi
 
 install -d -o www-data -g www-data \
